@@ -13,16 +13,40 @@
 
 ## Screenshots
 
-<p align="center">
-  <img src="docs/screenshots/feed-dark.png" width="190" alt="Discover feed in Dark mode" />
-  <img src="docs/screenshots/feed-dark-bottom.png" width="190" alt="Bottom of Discover feed with Load More Stories button" />
-  <img src="docs/screenshots/feed-light.png" width="190" alt="Discover feed in Light mode" />
-</p>
+<table align="center">
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/feed-dark.png" width="210" alt="Discover feed in Dark mode" /><br />
+      <strong>Discover Feed (Dark)</strong><br />
+      <sub>Personalized stories in Google's native dark theme—no logo, search bar, or footer clutter.</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/feed-dark-bottom.png" width="210" alt="Bottom of Discover feed with Load More Stories button" /><br />
+      <strong>Load More Stories</strong><br />
+      <sub>1-tap refresh pill at the bottom of each 10-card batch (pull-to-refresh at the top works too).</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/feed-light.png" width="210" alt="Discover feed in Light mode" /><br />
+      <strong>Discover Feed (Light)</strong><br />
+      <sub>Native light mode synced automatically with your chosen theme or Android system setting.</sub>
+    </td>
+  </tr>
+</table>
 
-<p align="center">
-  <img src="docs/screenshots/setup-dark.png" width="190" alt="4-step setup screen in Dark mode" />
-  <img src="docs/screenshots/setup-light.png" width="190" alt="4-step setup screen in Light mode" />
-</p>
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/setup-dark.png" width="210" alt="4-step setup screen in Dark mode" /><br />
+      <strong>4-Step Setup (System / Dark)</strong><br />
+      <sub>One-time checklist confirming overlay permission, Google Sign-In, Nova detection, and theme.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/setup-light.png" width="210" alt="4-step setup screen in Light mode" /><br />
+      <strong>4-Step Setup (Light)</strong><br />
+      <sub>Switch between System default, Light, or Dark anytime without extra permissions.</sub>
+    </td>
+  </tr>
+</table>
 
 ## Why I Built This
 When a Google change broke the official **Nova Google Companion**, the main workaround from the community required **root or Shizuku** just to keep the left-swipe Discover feed working.
