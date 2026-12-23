@@ -1,0 +1,23 @@
+# Gradle & build artifacts
+.gradle/
+.kotlin/
+build/
+app/build/
+out/
+
+# Local environment & backups
+local.properties
+backups/
+
+# Signing keys & secrets
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+
+# IDE & OS files
+.idea/
+*.iml
+.DS_Store
+Thumbs.db

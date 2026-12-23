@@ -1,0 +1,345 @@
+package com.custom.glassdiscover
+
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.View
+import android.webkit.WebView
+import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.content.res.ColorStateList
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import com.custom.glassdiscover.theme.ThemeMode
+import com.custom.glassdiscover.theme.ThemePreferences
+import com.custom.glassdiscover.web.DiscoverWebViewController
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var webViewController: DiscoverWebViewController
+    private lateinit var setupContainer: View
+    private lateinit var webPanel: View
+    private lateinit var webToolbarTitle: TextView
+    private lateinit var btnToggleClean: TextView
+
+    private lateinit var dotOverlay: View
+    private lateinit var textOverlayStatus: TextView
+    private lateinit var btnAllowOverlay: TextView
+    private lateinit var badgeOverlayOk: View
+
+    private lateinit var dotGoogle: View
+    private lateinit var textGoogleStatus: TextView
+    private lateinit var btnSignIn: TextView
+    private lateinit var badgeGoogleOk: View
+
+    private lateinit var dotNova: View
+    private lateinit var textNovaStatus: TextView
+    private lateinit var badgeNovaOk: View
+
+    private lateinit var textThemeStatus: TextView
+    private lateinit var btnThemeSystem: TextView
+    private lateinit var btnThemeLight: TextView
+    private lateinit var btnThemeDark: TextView
+
+    private var webConfigured = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        ThemePreferences.applyAppCompatNightMode(this)
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        setContentView(R.layout.activity_main)
+
+        setupContainer = findViewById(R.id.setup_container)
+        webPanel = findViewById(R.id.web_panel)
+        webToolbarTitle = findViewById(R.id.web_toolbar_title)
+        btnToggleClean = findViewById(R.id.btn_toggle_clean)
+
+        dotOverlay = findViewById(R.id.dot_overlay)
+        textOverlayStatus = findViewById(R.id.text_overlay_status)
+        btnAllowOverlay = findViewById(R.id.btn_allow_overlay)
+        badgeOverlayOk = findViewById(R.id.badge_overlay_ok)
+
+        dotGoogle = findViewById(R.id.dot_google)
+        textGoogleStatus = findViewById(R.id.text_google_status)
+        btnSignIn = findViewById(R.id.btn_sign_in)
+        badgeGoogleOk = findViewById(R.id.badge_google_ok)
+
+        dotNova = findViewById(R.id.dot_nova)
+        textNovaStatus = findViewById(R.id.text_nova_status)
+        badgeNovaOk = findViewById(R.id.badge_nova_ok)
+
+        textThemeStatus = findViewById(R.id.text_theme_status)
+        btnThemeSystem = findViewById(R.id.btn_theme_system)
+        btnThemeLight = findViewById(R.id.btn_theme_light)
+        btnThemeDark = findViewById(R.id.btn_theme_dark)
+
+        btnThemeSystem.setOnClickListener { selectThemeMode(ThemeMode.SYSTEM) }
+        btnThemeLight.setOnClickListener { selectThemeMode(ThemeMode.LIGHT) }
+        btnThemeDark.setOnClickListener { selectThemeMode(ThemeMode.DARK) }
+
+        val setupContent = findViewById<View>(R.id.setup_content)
+        val webToolbar = findViewById<View>(R.id.web_toolbar)
+        val swipeRefresh = findViewById<SwipeRefreshLayout>(R.id.main_swipe_refresh)
+        val webView = findViewById<WebView>(R.id.main_webview)
+
+        ViewCompat.setOnApplyWindowInsetsListener(setupContent) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val hPad = (20 * resources.displayMetrics.density).toInt()
+            val topPad = (32 * resources.displayMetrics.density).toInt()
+            val botPad = (28 * resources.displayMetrics.density).toInt()
+            v.setPadding(bars.left + hPad, bars.top + topPad, bars.right + hPad, bars.bottom + botPad)
+            insets
+        }
+
+        ViewCompat.setOnApplyWindowInsetsListener(webPanel) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val hPad = (14 * resources.displayMetrics.density).toInt()
+            val vPad = (10 * resources.displayMetrics.density).toInt()
+            webToolbar.setPadding(bars.left + hPad, bars.top + vPad, bars.right + hPad, vPad)
+            swipeRefresh.setPadding(bars.left, 0, bars.right, bars.bottom)
+            insets
+        }
+
+        webViewController = DiscoverWebViewController(
+            context = this,
+            webView = webView,
+            swipeRefreshLayout = swipeRefresh,
+            glassThemeEnabled = true,
+            onPageStateChanged = { _, isLoading ->
+                if (!isLoading) {
+                    updateSetupStatus()
+                }
+            }
+        )
+
+        btnAllowOverlay.setOnClickListener {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            runCatching { startActivity(intent) }
+        }
+
+        btnSignIn.setOnClickListener {
+            openWebPanel(isSignIn = true)
+        }
+
+        findViewById<View>(R.id.btn_preview_feed).setOnClickListener {
+            openWebPanel(isSignIn = false)
+        }
+
+        findViewById<View>(R.id.btn_web_done).setOnClickListener {
+            closeWebPanel()
+        }
+
+        btnToggleClean.setOnClickListener {
+            val enableClean = !webViewController.glassThemeEnabled
+            webViewController.glassThemeEnabled = enableClean
+            btnToggleClean.text = getString(
+                if (enableClean) R.string.mode_clean_on else R.string.mode_clean_off
+            )
+            if (enableClean) {
+                webViewController.injectGlassTheme()
+            } else {
+                webView.reload()
+            }
+        }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (webPanel.visibility == View.VISIBLE) {
+                    if (webView.canGoBack()) {
+                        webView.goBack()
+                    } else {
+                        closeWebPanel()
+                    }
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
+
+        updateSetupStatus()
+    }
+
+    private fun openWebPanel(isSignIn: Boolean) {
+        if (!webConfigured) {
+            webViewController.configure()
+            webConfigured = true
+        }
+        setupContainer.visibility = View.GONE
+        webPanel.visibility = View.VISIBLE
+        if (isSignIn) {
+            webToolbarTitle.text = getString(R.string.preview_title_sign_in)
+            btnToggleClean.visibility = View.GONE
+            webViewController.loadSignIn()
+        } else {
+            webToolbarTitle.text = getString(R.string.preview_title_feed)
+            btnToggleClean.visibility = View.VISIBLE
+            webViewController.glassThemeEnabled = true
+            btnToggleClean.text = getString(R.string.mode_clean_on)
+            webViewController.loadFeed()
+        }
+    }
+
+    private fun closeWebPanel() {
+        webViewController.flushCookies()
+        webViewController.webView.stopLoading()
+        webPanel.visibility = View.GONE
+        setupContainer.visibility = View.VISIBLE
+        updateSetupStatus()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (webConfigured) {
+            webViewController.webView.onResume()
+        }
+        updateSetupStatus()
+    }
+
+    override fun onPause() {
+        if (webConfigured) {
+            webViewController.flushCookies()
+            webViewController.webView.onPause()
+        }
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (webConfigured) {
+            webViewController.destroy()
+        }
+        super.onDestroy()
+    }
+
+    private fun updateSetupStatus() {
+        val canDrawOverlays = Settings.canDrawOverlays(this)
+        val signedIn = webViewController.hasGoogleSessionCookie()
+        val serviceReady = isServiceDiscoverable(ACTION_LAUNCHER3_OVERLAY) &&
+            isServiceDiscoverable(ACTION_NOVA_OVERLAY)
+
+        dotOverlay.setBackgroundResource(
+            if (canDrawOverlays) R.drawable.status_dot_ok else R.drawable.status_dot_warn
+        )
+        textOverlayStatus.text = getString(
+            if (canDrawOverlays) R.string.step_overlay_ok else R.string.step_overlay_needed
+        )
+        btnAllowOverlay.visibility = if (canDrawOverlays) View.GONE else View.VISIBLE
+        badgeOverlayOk.visibility = if (canDrawOverlays) View.VISIBLE else View.GONE
+
+        dotGoogle.setBackgroundResource(
+            if (signedIn) R.drawable.status_dot_ok else R.drawable.status_dot_warn
+        )
+        textGoogleStatus.text = getString(
+            if (signedIn) R.string.step_google_ok else R.string.step_google_needed
+        )
+        btnSignIn.visibility = if (signedIn) View.GONE else View.VISIBLE
+        badgeGoogleOk.visibility = if (signedIn) View.VISIBLE else View.GONE
+
+        dotNova.setBackgroundResource(
+            if (serviceReady) R.drawable.status_dot_ok else R.drawable.status_dot_warn
+        )
+        textNovaStatus.text = getString(
+            if (serviceReady) R.string.step_nova_ok else R.string.step_nova_missing
+        )
+        badgeNovaOk.visibility = if (serviceReady) View.VISIBLE else View.GONE
+
+        updateThemeSelector()
+    }
+
+    private fun selectThemeMode(mode: ThemeMode) {
+        if (ThemePreferences.getThemeMode(this) == mode) return
+        val wasDark = ThemePreferences.isDarkResolved(this)
+        ThemePreferences.setThemeMode(this, mode)
+        val nowDark = ThemePreferences.isDarkResolved(this)
+        ThemePreferences.applyAppCompatNightMode(this)
+        updateThemeSelector()
+        if (webConfigured) {
+            webViewController.applySwipeRefreshColors()
+        }
+        if (wasDark != nowDark) {
+            recreate()
+        }
+    }
+
+    private fun updateThemeSelector() {
+        val mode = ThemePreferences.getThemeMode(this)
+        val isDarkNow = ThemePreferences.isDarkResolved(this)
+        textThemeStatus.text = when (mode) {
+            ThemeMode.SYSTEM -> getString(
+                if (isDarkNow) R.string.step_theme_system_dark else R.string.step_theme_system_light
+            )
+            ThemeMode.LIGHT -> getString(R.string.step_theme_light)
+            ThemeMode.DARK -> getString(R.string.step_theme_dark)
+        }
+        applyPillSelectedState(btnThemeSystem, mode == ThemeMode.SYSTEM, isDarkNow)
+        applyPillSelectedState(btnThemeLight, mode == ThemeMode.LIGHT, isDarkNow)
+        applyPillSelectedState(btnThemeDark, mode == ThemeMode.DARK, isDarkNow)
+    }
+
+    private fun applyPillSelectedState(view: TextView, selected: Boolean, isDark: Boolean) {
+        val bgColor = when {
+            selected && isDark -> Color.parseColor("#8AB4F8")
+            selected && !isDark -> Color.parseColor("#1A73E8")
+            !selected && isDark -> Color.parseColor("#35363A")
+            else -> Color.parseColor("#EEF0F3")
+        }
+        val strokeColor = when {
+            selected -> bgColor
+            isDark -> Color.parseColor("#4DFFFFFF")
+            else -> Color.parseColor("#DADCE0")
+        }
+        val textColor = when {
+            selected && isDark -> Color.parseColor("#202124")
+            selected && !isDark -> Color.WHITE
+            !selected && isDark -> Color.parseColor("#F5F5F7")
+            else -> Color.parseColor("#202124")
+        }
+        val rippleColor = Color.parseColor(if (isDark) "#33FFFFFF" else "#1F000000")
+        val shape = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 999f * resources.displayMetrics.density
+            setColor(bgColor)
+            setStroke((1f * resources.displayMetrics.density).toInt().coerceAtLeast(1), strokeColor)
+        }
+        view.background = RippleDrawable(ColorStateList.valueOf(rippleColor), shape, null)
+        view.setTextColor(textColor)
+    }
+
+    private fun isServiceDiscoverable(action: String): Boolean {
+        val intent = Intent(action).apply {
+            setPackage(packageName)
+            data = Uri.parse("app://$packageName")
+        }
+        val matches = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.queryIntentServices(
+                intent,
+                PackageManager.ResolveInfoFlags.of(0)
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.queryIntentServices(intent, 0)
+        }
+        return matches.isNotEmpty()
+    }
+
+    companion object {
+        private const val ACTION_LAUNCHER3_OVERLAY = "com.android.launcher3.WINDOW_OVERLAY"
+        private const val ACTION_NOVA_OVERLAY = "com.teslacoilsw.launcher.ACTION_OVERLAY"
+    }
+}

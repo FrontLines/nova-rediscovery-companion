@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.custom.glassdiscover.overlay.OverlayRootLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/overlay_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:hardwareAccelerated="true">
+
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        android:id="@+id/overlay_swipe_refresh"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/transparent">
+
+        <WebView
+            android:id="@+id/overlay_webview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@android:color/transparent"
+            android:overScrollMode="never" />
+
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+    <!-- Subtle bar scrims so SystemUI icons remain legible over Light mode on TYPE_APPLICATION_OVERLAY -->
+    <View
+        android:id="@+id/overlay_status_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_gravity="top"
+        android:background="@android:color/transparent"
+        android:importantForAccessibility="no" />
+
+    <View
+        android:id="@+id/overlay_nav_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_gravity="bottom"
+        android:background="@android:color/transparent"
+        android:importantForAccessibility="no" />
+
+    <!-- Solid loading veil so Google's logo/search bar never flash during reload -->
+    <FrameLayout
+        android:id="@+id/overlay_loading_veil"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#202124"
+        android:clickable="false"
+        android:focusable="false"
+        android:visibility="visible">
+
+        <ProgressBar
+            android:id="@+id/overlay_loading_spinner"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="center"
+            android:indeterminate="true"
+            android:indeterminateTint="#8AB4F8" />
+
+    </FrameLayout>
+
+</com.custom.glassdiscover.overlay.OverlayRootLayout>

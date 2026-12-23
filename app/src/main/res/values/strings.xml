@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nova Rediscovery Companion</string>
+    <string name="setup_subtitle">Complete setup once, then swipe right in Nova Launcher.</string>
+    <string name="setup_footer_hint">You can close this app anytime — the feed runs directly inside Nova Launcher.</string>
+
+    <string name="step_overlay_title">1. Display over other apps</string>
+    <string name="step_overlay_ok">Permission granted</string>
+    <string name="step_overlay_needed">Required so Nova can slide the feed over your home screen.</string>
+    <string name="action_allow">Allow</string>
+
+    <string name="step_google_title">2. Google account</string>
+    <string name="step_google_ok">Signed in — personalized Discover feed active</string>
+    <string name="step_google_needed">Sign in once so Discover shows your interests.</string>
+    <string name="action_sign_in">Sign In</string>
+
+    <string name="step_nova_title">3. Nova Launcher</string>
+    <string name="step_nova_ok">Service ready • Feed page → Feed provider → Google</string>
+    <string name="step_nova_missing">Overlay service not discovered by the system.</string>
+
+    <string name="step_theme_title">4. Theme</string>
+    <string name="step_theme_system">Following system theme</string>
+    <string name="step_theme_system_dark">Following system theme (Dark)</string>
+    <string name="step_theme_system_light">Following system theme (Light)</string>
+    <string name="step_theme_light">Always light</string>
+    <string name="step_theme_dark">Always dark</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
+    <string name="action_preview_feed">Preview Feed</string>
+    <string name="action_done">Done</string>
+    <string name="preview_title_sign_in">Google Sign-In</string>
+    <string name="preview_title_feed">Feed Preview</string>
+    <string name="mode_clean_on">Clean: ON</string>
+    <string name="mode_clean_off">Clean: OFF</string>
+    <string name="status_ready_badge">Ready</string>
+</resources>
