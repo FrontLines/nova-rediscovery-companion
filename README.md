@@ -11,6 +11,19 @@
 
 ---
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/feed-dark.png" width="190" alt="Discover feed in Dark mode" />
+  <img src="docs/screenshots/feed-dark-bottom.png" width="190" alt="Bottom of Discover feed with Load More Stories button" />
+  <img src="docs/screenshots/feed-light.png" width="190" alt="Discover feed in Light mode" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/setup-dark.png" width="190" alt="4-step setup screen in Dark mode" />
+  <img src="docs/screenshots/setup-light.png" width="190" alt="4-step setup screen in Light mode" />
+</p>
+
 ## Why I Built This
 When a Google change broke the official **Nova Google Companion**, the main workaround from the community required **root or Shizuku** just to keep the left-swipe Discover feed working.
 
