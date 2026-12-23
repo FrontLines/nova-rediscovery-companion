@@ -9,6 +9,10 @@
   Restore your personalized left-swipe Google Discover feed in Nova Launcher in under a minute.
 </p>
 
+<p align="center">
+  <img src="docs/trailer.gif" width="480" alt="Nova Rediscovery Companion overview trailer" />
+</p>
+
 ---
 
 ## Screenshots
