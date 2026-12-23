@@ -32,6 +32,7 @@ import com.android.launcher3.ILauncherOverlay
 import com.android.launcher3.ILauncherOverlayCallback
 import com.custom.glassdiscover.BuildConfig
 import com.custom.glassdiscover.R
+import com.custom.glassdiscover.diagnostics.OverlayDiagnostics
 import com.custom.glassdiscover.theme.ThemePreferences
 import com.custom.glassdiscover.web.DiscoverWebViewController
 import kotlin.math.roundToInt
@@ -119,6 +120,7 @@ open class DiscoverOverlayService : Service() {
     }
 
     protected fun handleStartScroll() {
+        OverlayDiagnostics.recordSwipe(this)
         mainHandler.post {
             progressAnimator?.cancel()
             isDragging = true
@@ -132,6 +134,7 @@ open class DiscoverOverlayService : Service() {
             val clamped = progress.coerceIn(0f, 1f)
             isDragging = true
             if (clamped > 0f) {
+                OverlayDiagnostics.recordSwipe(this)
                 setOverlayVisibility(true)
                 setOverlayInteractive(true)
             }
@@ -156,7 +159,7 @@ open class DiscoverOverlayService : Service() {
             Log.d(TAG, "windowAttached: token=${lp?.token != null} cb=${scrollCb != null}")
         }
         mainHandler.post {
-            attachOverlayWindow(lp, scrollCb, statusCb)
+            attachOverlayWindow(lp, scrollCb, statusCb, method = "windowAttached")
         }
     }
 
@@ -175,7 +178,7 @@ open class DiscoverOverlayService : Service() {
                 @Suppress("DEPRECATION")
                 bundle?.getParcelable(KEY_LAYOUT_PARAMS)
             }
-            attachOverlayWindow(lp, scrollCb, statusCb)
+            attachOverlayWindow(lp, scrollCb, statusCb, method = "windowAttached2")
         }
     }
 
@@ -200,6 +203,7 @@ open class DiscoverOverlayService : Service() {
     }
 
     protected fun handleOpenOverlay(flags: Int) {
+        OverlayDiagnostics.recordSwipe(this)
         mainHandler.post {
             isDragging = false
             setOverlayVisibility(true)
@@ -289,8 +293,10 @@ open class DiscoverOverlayService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder {
+        val apiVer = intent?.getIntExtra("googleServiceApiVersion", -1) ?: -1
+        val cmp = intent?.component?.shortClassName ?: intent?.action ?: "explicit"
+        OverlayDiagnostics.recordBind(this, cmp, apiVer)
         if (BuildConfig.DEBUG) {
-            val apiVer = intent?.getIntExtra("googleServiceApiVersion", -1)
             Log.d(TAG, "onBind: action=${intent?.action} data=${intent?.data} cmp=${intent?.component} apiVer=$apiVer")
         }
         return binder
@@ -321,13 +327,20 @@ open class DiscoverOverlayService : Service() {
     private fun attachOverlayWindow(
         launcherLp: WindowManager.LayoutParams?,
         scrollCb: ((Float) -> Unit)?,
-        statusCb: ((Int) -> Unit)?
+        statusCb: ((Int) -> Unit)?,
+        method: String
     ) {
         onScrollCallback = scrollCb
         onStatusCallback = statusCb
         screenWidthPx = computeScreenWidth()
 
         if (isWindowAttached) {
+            OverlayDiagnostics.recordAttachResult(
+                this,
+                method = method,
+                ok = true,
+                windowType = windowTypeName(overlayLayoutParams?.type ?: -1)
+            )
             notifyStatus(STATUS_ATTACHED)
             return
         }
@@ -335,18 +348,37 @@ open class DiscoverOverlayService : Service() {
         val view = rootView ?: inflateOverlayView().also { rootView = it }
 
         val params = buildWindowLayoutParams(launcherLp)
-        val attached = tryAddView(view, params, launcherLp)
-        if (attached) {
+        val attachError = tryAddView(view, params, launcherLp)
+        if (attachError == null) {
             overlayLayoutParams = params
             isWindowAttached = true
             isInteractive = false
             applyScrollProgress(0f, notifyLauncher = false)
             view.visibility = View.INVISIBLE
             applyOverlayThemeColors(ThemePreferences.isDarkResolved(this))
+            OverlayDiagnostics.recordAttachResult(
+                this,
+                method = method,
+                ok = true,
+                windowType = windowTypeName(params.type)
+            )
             notifyStatus(STATUS_ATTACHED)
         } else {
+            OverlayDiagnostics.recordAttachResult(
+                this,
+                method = method,
+                ok = false,
+                windowType = windowTypeName(params.type),
+                error = attachError
+            )
             notifyStatus(STATUS_DETACHED)
         }
+    }
+
+    private fun windowTypeName(type: Int): String = when (type) {
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY -> "OVERLAY"
+        WindowManager.LayoutParams.TYPE_APPLICATION_PANEL -> "PANEL"
+        else -> type.toString()
     }
 
     private fun buildWindowLayoutParams(launcherLp: WindowManager.LayoutParams?): WindowManager.LayoutParams {
@@ -390,10 +422,10 @@ open class DiscoverOverlayService : Service() {
         view: View,
         params: WindowManager.LayoutParams,
         launcherLp: WindowManager.LayoutParams?
-    ): Boolean {
+    ): String? {
         return try {
             windowManager.addView(view, params)
-            true
+            null
         } catch (e: WindowManager.BadTokenException) {
             Log.w(TAG, "TYPE_APPLICATION_PANEL failed with BadTokenException; checking overlay fallback", e)
             if (Settings.canDrawOverlays(this) && params.type != WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY) {
@@ -401,17 +433,17 @@ open class DiscoverOverlayService : Service() {
                 params.token = null
                 return try {
                     windowManager.addView(view, params)
-                    true
+                    null
                 } catch (fallbackError: Exception) {
                     Log.e(TAG, "Fallback TYPE_APPLICATION_OVERLAY attach failed", fallbackError)
-                    false
+                    "${fallbackError.javaClass.simpleName}: ${fallbackError.message}"
                 }
             }
             Log.e(TAG, "Unable to attach overlay (token=${launcherLp?.token != null})", e)
-            false
+            "BadTokenException (token=${launcherLp?.token != null}, canDrawOverlays=${Settings.canDrawOverlays(this)})"
         } catch (e: Exception) {
             Log.e(TAG, "Failed to attach overlay window", e)
-            false
+            "${e.javaClass.simpleName}: ${e.message}"
         }
     }
 

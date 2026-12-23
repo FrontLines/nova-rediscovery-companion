@@ -15,8 +15,18 @@
     <string name="action_sign_in">Sign In</string>
 
     <string name="step_nova_title">3. Nova Launcher</string>
-    <string name="step_nova_ok">Service ready • Feed page → Feed provider → Google</string>
+    <string name="step_nova_ok">Connected &amp; working — last swipe detected.</string>
+    <string name="step_nova_connected_hint">Connected to Nova! Swipe right from your leftmost home page (turn off Infinite scroll if enabled).</string>
+    <string name="step_nova_waiting">Waiting for Nova to connect — Feed page → Feed provider → Google, then restart Nova.</string>
+    <string name="step_nova_need_overlay">Complete Step 1 first so Nova can draw the feed.</string>
+    <string name="step_nova_attach_error">Overlay failed to attach: %1$s. Check overlay permission &amp; Battery → Unrestricted, then restart Nova.</string>
     <string name="step_nova_missing">Overlay service not discovered by the system.</string>
+    <string name="action_open_app_info">Battery Settings</string>
+    <string name="step_battery_title">Tip: Battery unrestricted</string>
+    <string name="step_battery_hint">Samsung/Android may sleep the overlay service unless Battery is set to Unrestricted.</string>
+    <string name="action_copy_diagnostics">Copy Diagnostics</string>
+    <string name="diagnostics_copied">Diagnostics copied to clipboard</string>
+    <string name="action_open_nova">Open Nova</string>
 
     <string name="step_theme_title">4. Theme</string>
     <string name="step_theme_system">Following system theme</string>

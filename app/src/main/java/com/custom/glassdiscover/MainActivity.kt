@@ -1,7 +1,14 @@
 package com.custom.glassdiscover
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -9,16 +16,14 @@ import android.provider.Settings
 import android.view.View
 import android.webkit.WebView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
-import android.content.res.ColorStateList
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import com.custom.glassdiscover.diagnostics.OverlayDiagnostics
 import com.custom.glassdiscover.theme.ThemeMode
 import com.custom.glassdiscover.theme.ThemePreferences
 import com.custom.glassdiscover.web.DiscoverWebViewController
@@ -44,6 +49,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var dotNova: View
     private lateinit var textNovaStatus: TextView
     private lateinit var badgeNovaOk: View
+    private lateinit var btnOpenNova: TextView
+    private lateinit var cardBatteryTip: View
 
     private lateinit var textThemeStatus: TextView
     private lateinit var btnThemeSystem: TextView
@@ -76,6 +83,30 @@ class MainActivity : AppCompatActivity() {
         dotNova = findViewById(R.id.dot_nova)
         textNovaStatus = findViewById(R.id.text_nova_status)
         badgeNovaOk = findViewById(R.id.badge_nova_ok)
+        btnOpenNova = findViewById(R.id.btn_open_nova)
+        cardBatteryTip = findViewById(R.id.card_battery_tip)
+
+        btnOpenNova.setOnClickListener {
+            val launchIntent = packageManager.getLaunchIntentForPackage(OverlayDiagnostics.NOVA_PACKAGE)
+            if (launchIntent != null) {
+                runCatching { startActivity(launchIntent) }
+            }
+        }
+
+        findViewById<View>(R.id.btn_battery_settings).setOnClickListener {
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName")
+            )
+            runCatching { startActivity(intent) }
+        }
+
+        findViewById<View>(R.id.btn_copy_diagnostics).setOnClickListener {
+            val summary = OverlayDiagnostics.buildSummary(this)
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("Nova Rediscovery Diagnostics", summary))
+            Toast.makeText(this, R.string.diagnostics_copied, Toast.LENGTH_SHORT).show()
+        }
 
         textThemeStatus = findViewById(R.id.text_theme_status)
         btnThemeSystem = findViewById(R.id.btn_theme_system)
@@ -229,9 +260,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateSetupStatus() {
         val canDrawOverlays = Settings.canDrawOverlays(this)
+        val batteryOk = OverlayDiagnostics.isBatteryUnrestricted(this)
         val signedIn = webViewController.hasGoogleSessionCookie()
         val serviceReady = isServiceDiscoverable(ACTION_LAUNCHER3_OVERLAY) &&
             isServiceDiscoverable(ACTION_NOVA_OVERLAY)
+        val snap = OverlayDiagnostics.snapshot(this)
+        val hasNovaLaunch = packageManager.getLaunchIntentForPackage(OverlayDiagnostics.NOVA_PACKAGE) != null
 
         dotOverlay.setBackgroundResource(
             if (canDrawOverlays) R.drawable.status_dot_ok else R.drawable.status_dot_warn
@@ -251,13 +285,46 @@ class MainActivity : AppCompatActivity() {
         btnSignIn.visibility = if (signedIn) View.GONE else View.VISIBLE
         badgeGoogleOk.visibility = if (signedIn) View.VISIBLE else View.GONE
 
-        dotNova.setBackgroundResource(
-            if (serviceReady) R.drawable.status_dot_ok else R.drawable.status_dot_warn
-        )
-        textNovaStatus.text = getString(
-            if (serviceReady) R.string.step_nova_ok else R.string.step_nova_missing
-        )
-        badgeNovaOk.visibility = if (serviceReady) View.VISIBLE else View.GONE
+        cardBatteryTip.visibility = if (batteryOk) View.GONE else View.VISIBLE
+
+        when {
+            !serviceReady -> {
+                dotNova.setBackgroundResource(R.drawable.status_dot_warn)
+                textNovaStatus.text = getString(R.string.step_nova_missing)
+                badgeNovaOk.visibility = View.GONE
+                btnOpenNova.visibility = View.GONE
+            }
+            !canDrawOverlays -> {
+                dotNova.setBackgroundResource(R.drawable.status_dot_warn)
+                textNovaStatus.text = getString(R.string.step_nova_need_overlay)
+                badgeNovaOk.visibility = View.GONE
+                btnOpenNova.visibility = View.GONE
+            }
+            snap.lastError.isNotBlank() && !snap.lastAttachOk -> {
+                dotNova.setBackgroundResource(R.drawable.status_dot_warn)
+                textNovaStatus.text = getString(R.string.step_nova_attach_error, snap.lastError)
+                badgeNovaOk.visibility = View.GONE
+                btnOpenNova.visibility = if (hasNovaLaunch) View.VISIBLE else View.GONE
+            }
+            snap.lastBindTs == 0L -> {
+                dotNova.setBackgroundResource(R.drawable.status_dot_warn)
+                textNovaStatus.text = getString(R.string.step_nova_waiting)
+                badgeNovaOk.visibility = View.GONE
+                btnOpenNova.visibility = if (hasNovaLaunch) View.VISIBLE else View.GONE
+            }
+            snap.lastAttachTs > 0L && snap.lastAttachOk && snap.lastScrollTs > 0L -> {
+                dotNova.setBackgroundResource(R.drawable.status_dot_ok)
+                textNovaStatus.text = getString(R.string.step_nova_ok)
+                badgeNovaOk.visibility = View.VISIBLE
+                btnOpenNova.visibility = View.GONE
+            }
+            else -> {
+                dotNova.setBackgroundResource(R.drawable.status_dot_ok)
+                textNovaStatus.text = getString(R.string.step_nova_connected_hint)
+                badgeNovaOk.visibility = View.VISIBLE
+                btnOpenNova.visibility = View.GONE
+            }
+        }
 
         updateThemeSelector()
     }

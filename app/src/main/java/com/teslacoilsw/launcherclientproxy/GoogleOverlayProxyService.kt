@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.util.Log
 import android.view.WindowManager
+import com.custom.glassdiscover.diagnostics.OverlayDiagnostics
 import com.custom.glassdiscover.overlay.DiscoverOverlayService
 import com.google.android.libraries.launcherclient.ILauncherOverlay
 import com.google.android.libraries.launcherclient.ILauncherOverlayCallback
@@ -26,7 +27,9 @@ class GoogleOverlayProxyService : DiscoverOverlayService() {
                 return try {
                     super.onTransact(code, data, reply, flags)
                 } catch (e: SecurityException) {
-                    Log.e("GlassDiscoverOverlay", "Descriptor mismatch on code=$code: ${e.message}")
+                    val msg = "Descriptor mismatch on code=$code: ${e.message}"
+                    OverlayDiagnostics.recordError(this@GoogleOverlayProxyService, msg)
+                    Log.e("GlassDiscoverOverlay", msg)
                     throw e
                 }
             }
