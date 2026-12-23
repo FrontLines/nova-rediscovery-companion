@@ -38,7 +38,7 @@
     <td align="center" width="50%">
       <img src="docs/screenshots/setup-dark.png" width="210" alt="4-step setup screen in Dark mode" /><br />
       <strong>4-Step Setup (System / Dark)</strong><br />
-      <sub>One-time checklist confirming overlay permission, Google Sign-In, Nova detection, and theme.</sub>
+      <sub>Live checklist confirming overlay permission, Google Sign-In, actual Nova connection/swipe status, Battery tip, and Copy Diagnostics.</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/screenshots/setup-light.png" width="210" alt="4-step setup screen in Light mode" /><br />
@@ -82,7 +82,7 @@ Because this uses Google's mobile web Discover feed (`https://www.google.com`) r
 - **Zero-flash reloads:** A theme-matched loading veil (`#202124` in dark mode, `#FFFFFF` in light mode) hides refreshes until the top bar is removed, so the Google logo and search bar never flash on screen.
 - **Fast article reading:** External news links open in **Chrome Custom Tabs** and pressing Back returns you to the exact same scroll spot in your feed.
 - **Clean standby handling:** Dismisses the overlay automatically when the screen turns off so it never lingers over your home screen icons.
-- **Instant 4-step setup app:** No confusing duplicate feed—just a clean setup checklist showing green **Ready** badges for overlay permission, Google Sign-In, and Nova Launcher, plus a **System / Light / Dark** theme selector.
+- **Instant 4-step setup app with live self-diagnostics:** Confirms overlay permission, Google Sign-In, actual Nova Launcher bind/attach/swipe status, a Battery optimization tip when restricted, a **System / Light / Dark** theme selector, and a 1-tap **Copy Diagnostics** button for troubleshooting.
 
 ## Compatibility & Requirements
 - **Android version:** **Android 10 (API 29) and newer** — supports Android 10, 11, 12, 13, 14, 15, and 16+. (`minSdk 29`, `targetSdk 34`.)
