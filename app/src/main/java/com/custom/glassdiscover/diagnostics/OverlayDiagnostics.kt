@@ -19,6 +19,7 @@ data class DiagnosticsSnapshot(
     val lastAttachOk: Boolean,
     val lastWindowType: String,
     val lastScrollTs: Long,
+    val lastDiscoverCards: Int,
     val lastError: String
 )
 
@@ -32,6 +33,7 @@ object OverlayDiagnostics {
     private const val KEY_ATTACH_OK = "last_attach_ok"
     private const val KEY_WINDOW_TYPE = "last_window_type"
     private const val KEY_SCROLL_TS = "last_scroll_ts"
+    private const val KEY_DISCOVER_CARDS = "last_discover_cards"
     private const val KEY_LAST_ERROR = "last_error"
 
     private const val SCROLL_WRITE_THROTTLE_MS = 10_000L
@@ -86,6 +88,12 @@ object OverlayDiagnostics {
             .apply()
     }
 
+    fun recordDiscoverCardCount(context: Context, count: Int) {
+        prefs(context).edit()
+            .putInt(KEY_DISCOVER_CARDS, count)
+            .apply()
+    }
+
     fun snapshot(context: Context): DiagnosticsSnapshot {
         val p = prefs(context)
         return DiagnosticsSnapshot(
@@ -97,6 +105,7 @@ object OverlayDiagnostics {
             lastAttachOk = p.getBoolean(KEY_ATTACH_OK, false),
             lastWindowType = p.getString(KEY_WINDOW_TYPE, "").orEmpty(),
             lastScrollTs = p.getLong(KEY_SCROLL_TS, 0L),
+            lastDiscoverCards = p.getInt(KEY_DISCOVER_CARDS, -1),
             lastError = p.getString(KEY_LAST_ERROR, "").orEmpty()
         )
     }
@@ -128,6 +137,8 @@ object OverlayDiagnostics {
         val novaVer = getNovaVersion(context) ?: "not detected"
         val themeMode = ThemePreferences.getThemeMode(context).key
         val resolvedTheme = if (ThemePreferences.isDarkResolved(context)) "dark" else "light"
+        val feedSource = ThemePreferences.getFeedSource(context).key
+        val cardsText = if (snap.lastDiscoverCards >= 0) snap.lastDiscoverCards.toString() else "unknown"
 
         return buildString {
             appendLine("Nova Rediscovery Companion Diagnostics")
@@ -135,6 +146,8 @@ object OverlayDiagnostics {
             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
             appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
             appendLine("Nova Launcher: $novaVer")
+            appendLine("Feed source: $feedSource")
+            appendLine("Last Discover cards: $cardsText")
             appendLine("Theme: $themeMode (resolved: $resolvedTheme)")
             appendLine("Overlay permission: ${if (canDraw) "granted" else "DENIED"}")
             appendLine("Battery unrestricted: ${if (batteryOk) "yes" else "NO (optimized)"}")

@@ -39,15 +39,20 @@
 
 <table align="center">
   <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/setup-dark.png" width="210" alt="4-step setup screen in Dark mode" /><br />
-      <strong>4-Step Setup (System / Dark)</strong><br />
-      <sub>Live checklist confirming overlay permission, Google Sign-In, actual Nova connection/swipe status, Battery tip, and Copy Diagnostics.</sub>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/news-dark.png" width="210" alt="Google News mode in Dark theme" /><br />
+      <strong>Google News Mode</strong><br />
+      <sub>Full-screen feed with category tabs &amp; multi-source story coverage — great worldwide or for finer topic control (header &amp; bottom bar hidden, smart horizontal scrolling).</sub>
     </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/setup-light.png" width="210" alt="4-step setup screen in Light mode" /><br />
-      <strong>4-Step Setup (Light)</strong><br />
-      <sub>Switch between System default, Light, or Dark anytime without extra permissions.</sub>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/setup-dark.png" width="210" alt="5-step setup screen in Dark mode" /><br />
+      <strong>Setup Checklist (System / Dark)</strong><br />
+      <sub>Live diagnostics, Battery tip, Theme selector, and Feed source toggle (Discover or worldwide Google News).</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/setup-light.png" width="210" alt="5-step setup screen in Light mode" /><br />
+      <strong>Setup Checklist (Light)</strong><br />
+      <sub>Switch between System default, Light, or Dark anytime — applies to both Discover and Google News.</sub>
     </td>
   </tr>
 </table>
@@ -64,10 +69,10 @@ You just install the APK, flip one permission, sign into Google once, and swipe 
 - Anyone who wants a **personalized Google Discover feed** on their leftmost home screen page **without root, Shizuku, or ADB**.
 - Users who prefer a clean **light or dark mode feed** without the Google logo, search bar, or footer clutter.
 
-## The Only Real Limitation
-Because this uses Google's mobile web Discover feed (`https://www.google.com`) rather than the native Google app overlay:
-- **10 story cards per batch:** Google's mobile web homepage only serves 10 Discover cards at a time (the same limit you get opening `google.com` in mobile Chrome).
-- To get a fresh batch of 10 stories, just **pull down to refresh** at the top or tap **Load More Stories** at the bottom.
+## Limitations (and Outside the US)
+Because this uses Google's mobile web feed rather than the native Google app overlay:
+- **10 story cards per batch (Discover mode):** Google's mobile web homepage only serves 10 Discover cards at a time (the same limit you get opening `google.com` in mobile Chrome). Pull down to refresh at the top or tap **Load More Stories** at the bottom for a fresh batch.
+- **Outside the US / only seeing Search or trending terms?** Unlike the native Google app, Google's mobile web `google.com` homepage does not serve Discover cards in every country (for example, parts of Europe, Italy, Portugal, and Brazil). Switch **Step 5: Feed source** to **Google News** — it works worldwide in your local language, and is also a great choice even in the US if you prefer fine-tuned category tabs and multiple sources per story.
 
 ## How It Compares
 
@@ -81,7 +86,7 @@ Because this uses Google's mobile web Discover feed (`https://www.google.com`) r
 
 ## Features
 - **True native Nova swipe gesture:** Implements Nova Launcher's overlay AIDL interface (`com.google.android.libraries.launcherclient.ILauncherOverlay` and `com.android.launcher3.ILauncherOverlay`) so the feed slides smoothly in and out from your leftmost home screen.
-- **Your real Discover algorithm:** Uses your signed-in Google session inside a shared Android `WebView` with a mobile Chrome User-Agent dynamically matched to your phone's installed WebView version.
+- **Two feed sources (Discover or Google News):** Default to personalized **Google Discover** (10 stories/batch), or switch anytime to full-screen **Google News** for fine-tuned category tabs (`For you`, `Headlines`, `Local`, `World`, `Business`, `Technology`, `Sports`, etc.), multi-source coverage per story (`See more`), and reliable worldwide availability—with both top and bottom bars hidden and smart horizontal category scrolling.
 - **System, Light, or Dark theme:** Defaults to **System** (follows Android's light/dark theme automatically, including sunset schedules) and lets you switch to **Light** or **Dark** right in the setup app with zero extra permissions. Uses Google's built-in theme (`cs=2` dark / `cs=1` light) and hides only the top logo/search/tabs area and footer—keeping it lightweight and resilient to layout changes. When **Light** is forced over a Dark system theme, subtle translucent dark bar scrims keep the status and navigation icons readable.
 - **Zero-flash reloads:** A theme-matched loading veil (`#202124` in dark mode, `#FFFFFF` in light mode) hides refreshes until the top bar is removed, so the Google logo and search bar never flash on screen.
 - **Fast article reading:** External news links open in **Chrome Custom Tabs** and pressing Back returns you to the exact same scroll spot in your feed.
@@ -107,15 +112,20 @@ Because this uses Google's mobile web Discover feed (`https://www.google.com`) r
    - **Step 2:** Tap **Sign In**, log into your Google account so Discover shows your interests, then tap **Done**.
    - **Step 3:** Confirm **Nova Launcher** shows **Ready**.
    - **Step 4:** Choose **System** (default), **Light**, or **Dark** theme.
+   - **Step 5:** Keep **Discover** (personalized, 10 stories/batch) or switch to **Google News** (category tabs, multiple sources per story, works worldwide).
 4. Open **Nova Settings → Feed page** (or Integrations):
    - Set **Feed provider** to **Google**.
-   - Restart Nova Launcher if needed, then swipe right from your main home screen.
+   - Make sure **Infinite scroll** is turned **off** under **Nova Settings → Home screen**.
+   - Restart Nova Launcher if needed, confirm **Step 3** shows **Ready**, then swipe right from your leftmost home screen.
 
 Once steps 1–3 say **Ready** (and you've picked a theme if you don't want **System** default), you can close the setup app—you can reopen it anytime to switch between **System**, **Light**, and **Dark**.
 
 ## FAQ
 **Why is the package name `com.teslacoilsw.launcherclientproxy`?**  
 Nova Launcher specifically looks for that hardcoded package name and service (`.GoogleOverlayProxyService`) to recognize a Google Discover companion. Using any other package name prevents Nova from detecting it.
+
+**Why do release APKs have `android:debuggable="true"` (`FLAG_DEBUGGABLE`)?**  
+Nova Launcher checks `FLAG_DEBUGGABLE` on `com.teslacoilsw.launcherclientproxy` before binding to `.GoogleOverlayProxyService` (matching the original official Nova Google Companion). Without that flag, Nova sees the app in settings but silently refuses to connect.
 
 **Why did Google break the original companion / why might I need to update someday?**  
 This app depends on Google's mobile web `google.com` Discover layout. If Google changes that page's HTML in a major way, the tiny cleanup script in `app/src/main/assets/glass_theme.js` may need a quick update.

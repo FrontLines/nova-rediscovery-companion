@@ -15,9 +15,30 @@ enum class ThemeMode(val key: String) {
     }
 }
 
+enum class FeedSource(val key: String) {
+    DISCOVER("discover"),
+    NEWS("news");
+
+    companion object {
+        fun fromKey(key: String?): FeedSource =
+            entries.firstOrNull { it.key == key } ?: DISCOVER
+    }
+}
+
 object ThemePreferences {
     private const val PREFS_NAME = "nova_rediscovery_prefs"
     private const val KEY_THEME_MODE = "theme_mode"
+    private const val KEY_FEED_SOURCE = "feed_source"
+
+    fun getFeedSource(context: Context): FeedSource {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return FeedSource.fromKey(prefs.getString(KEY_FEED_SOURCE, FeedSource.DISCOVER.key))
+    }
+
+    fun setFeedSource(context: Context, source: FeedSource) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_FEED_SOURCE, source.key).apply()
+    }
 
     fun getThemeMode(context: Context): ThemeMode {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

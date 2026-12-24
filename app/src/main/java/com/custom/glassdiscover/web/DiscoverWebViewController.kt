@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.view.View
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -16,7 +17,11 @@ import android.webkit.WebViewClient
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import com.custom.glassdiscover.BuildConfig
+import com.custom.glassdiscover.diagnostics.OverlayDiagnostics
+import com.custom.glassdiscover.theme.FeedSource
 import com.custom.glassdiscover.theme.ThemePreferences
 
 /**
@@ -30,13 +35,52 @@ class DiscoverWebViewController(
     var glassThemeEnabled: Boolean = true,
     private val onOpeningExternalArticle: (() -> Unit)? = null,
     private val onPageStateChanged: ((url: String?, isLoading: Boolean) -> Unit)? = null,
-    private val onFeedReadyChanged: ((ready: Boolean) -> Unit)? = null
+    private val onFeedReadyChanged: ((ready: Boolean) -> Unit)? = null,
+    private val onDiscoverCardCountChanged: ((count: Int) -> Unit)? = null
 ) {
 
     private val glassScript: String by lazy {
         context.assets.open(GLASS_SCRIPT_ASSET).bufferedReader().use { it.readText() }
     }
+    private val newsEnhanceScript: String by lazy {
+        context.assets.open(NEWS_ENHANCE_SCRIPT_ASSET).bufferedReader().use { it.readText() }
+    }
     private val readyFallbackRunnable = Runnable { onFeedReadyChanged?.invoke(true) }
+
+    @Volatile
+    private var horizontalZones: List<Pair<Int, Int>> = emptyList()
+
+    fun isYInHorizontalZone(rawY: Float): Boolean {
+        val zones = horizontalZones
+        if (zones.isEmpty()) return false
+        val loc = IntArray(2)
+        webView.getLocationOnScreen(loc)
+        val localY = rawY - loc[1]
+        return zones.any { (top, bottom) -> localY >= top && localY <= bottom }
+    }
+
+    private inner class GlassJsBridge {
+        @JavascriptInterface
+        fun setHorizontalZones(json: String?) {
+            if (json.isNullOrBlank()) {
+                horizontalZones = emptyList()
+                return
+            }
+            val parsed = mutableListOf<Pair<Int, Int>>()
+            try {
+                val arr = org.json.JSONArray(json)
+                for (i in 0 until arr.length()) {
+                    val pair = arr.optJSONArray(i) ?: continue
+                    if (pair.length() >= 2) {
+                        parsed.add(pair.getInt(0) to pair.getInt(1))
+                    }
+                }
+            } catch (_: Exception) {
+                // Ignore malformed payload
+            }
+            horizontalZones = parsed
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     fun configure() {
@@ -47,7 +91,7 @@ class DiscoverWebViewController(
         cookieManager.setAcceptCookie(true)
         cookieManager.setAcceptThirdPartyCookies(webView, true)
 
-        webView.setBackgroundColor(Color.TRANSPARENT)
+        webView.setBackgroundColor(if (ThemePreferences.isDarkResolved(context)) Color.parseColor("#202124") else Color.WHITE)
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         webView.isVerticalScrollBarEnabled = false
         webView.isHorizontalScrollBarEnabled = false
@@ -68,6 +112,9 @@ class DiscoverWebViewController(
             userAgentString = buildMobileChromeUserAgent(context)
         }
 
+        webView.addJavascriptInterface(GlassJsBridge(), "GlassBridge")
+
+        applyWebViewTheme()
         applySwipeRefreshColors()
         swipeRefreshLayout?.apply {
             setOnChildScrollUpCallback { _, _ -> webView.scrollY > 0 }
@@ -82,8 +129,13 @@ class DiscoverWebViewController(
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                if (newProgress >= 80 && shouldInjectGlassTheme(view?.url)) {
-                    injectGlassTheme()
+                val url = view?.url
+                if (newProgress >= 80) {
+                    if (shouldInjectGlassTheme(url)) {
+                        injectGlassTheme()
+                    } else if (shouldInjectNewsEnhance(url)) {
+                        injectNewsEnhance()
+                    }
                 }
             }
 
@@ -101,6 +153,14 @@ class DiscoverWebViewController(
                         msg.contains("READY") -> {
                             webView.removeCallbacks(readyFallbackRunnable)
                             onFeedReadyChanged?.invoke(true)
+                        }
+                        msg.contains("visible=") -> {
+                            val match = VISIBLE_CARDS_REGEX.find(msg)
+                            val count = match?.groupValues?.getOrNull(1)?.toIntOrNull()
+                            if (count != null) {
+                                OverlayDiagnostics.recordDiscoverCardCount(context, count)
+                                onDiscoverCardCountChanged?.invoke(count)
+                            }
                         }
                     }
                 }
@@ -135,6 +195,7 @@ class DiscoverWebViewController(
 
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                horizontalZones = emptyList()
                 view.removeCallbacks(readyFallbackRunnable)
                 if (shouldInjectGlassTheme(url)) {
                     onFeedReadyChanged?.invoke(false)
@@ -153,6 +214,9 @@ class DiscoverWebViewController(
                     view.removeCallbacks(readyFallbackRunnable)
                     view.postDelayed(readyFallbackRunnable, 2200L)
                 } else {
+                    if (shouldInjectNewsEnhance(url)) {
+                        injectNewsEnhance()
+                    }
                     view.removeCallbacks(readyFallbackRunnable)
                     onFeedReadyChanged?.invoke(true)
                 }
@@ -163,9 +227,26 @@ class DiscoverWebViewController(
                 super.onPageCommitVisible(view, url)
                 if (shouldInjectGlassTheme(url)) {
                     injectGlassTheme()
+                } else if (shouldInjectNewsEnhance(url)) {
+                    injectNewsEnhance()
                 }
                 onPageStateChanged?.invoke(url, true)
             }
+        }
+    }
+
+    fun applyWebViewTheme() {
+        val isDark = ThemePreferences.isDarkResolved(context)
+        webView.setBackgroundColor(Color.parseColor(if (isDark) "#202124" else "#FFFFFF"))
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+            WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, isDark)
+        }
+        @Suppress("DEPRECATION")
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
+            WebSettingsCompat.setForceDark(
+                webView.settings,
+                if (isDark) WebSettingsCompat.FORCE_DARK_ON else WebSettingsCompat.FORCE_DARK_OFF
+            )
         }
     }
 
@@ -178,19 +259,49 @@ class DiscoverWebViewController(
     }
 
     fun loadFeed() {
+        webView.addJavascriptInterface(GlassJsBridge(), "GlassBridge")
+
+        applyWebViewTheme()
         applySwipeRefreshColors()
-        onFeedReadyChanged?.invoke(false)
-        webView.loadUrl(DISCOVER_FEED_URL)
+        val source = ThemePreferences.getFeedSource(context)
+        if (source == FeedSource.NEWS) {
+            webView.removeCallbacks(readyFallbackRunnable)
+            onFeedReadyChanged?.invoke(true)
+            webView.loadUrl(GOOGLE_NEWS_URL)
+        } else {
+            onFeedReadyChanged?.invoke(false)
+            webView.loadUrl(DISCOVER_FEED_URL)
+        }
+    }
+
+    fun loadDiscoverPreferences() {
+        applySwipeRefreshColors()
+        webView.removeCallbacks(readyFallbackRunnable)
+        onFeedReadyChanged?.invoke(true)
+        webView.loadUrl(GOOGLE_PREFERENCES_URL)
     }
 
     fun loadSignIn() {
+        webView.removeCallbacks(readyFallbackRunnable)
+        onFeedReadyChanged?.invoke(true)
         webView.loadUrl(GOOGLE_SIGN_IN_URL)
     }
 
     fun injectGlassTheme() {
-        if (!glassThemeEnabled) return
+        if (!glassThemeEnabled || ThemePreferences.getFeedSource(context) == FeedSource.NEWS) return
         val desired = if (ThemePreferences.isDarkResolved(context)) "dark" else "light"
         webView.evaluateJavascript("window.__glassDesiredTheme = '$desired';\n$glassScript", null)
+    }
+
+    fun injectNewsEnhance() {
+        if (ThemePreferences.getFeedSource(context) != FeedSource.NEWS) return
+        webView.evaluateJavascript(newsEnhanceScript, null)
+    }
+
+    private fun shouldInjectNewsEnhance(url: String?): Boolean {
+        if (url.isNullOrBlank() || ThemePreferences.getFeedSource(context) != FeedSource.NEWS) return false
+        val host = Uri.parse(url).host?.lowercase() ?: return false
+        return isGoogleNewsHost(host)
     }
 
     fun canGoBackInsideFeed(): Boolean {
@@ -198,6 +309,7 @@ class DiscoverWebViewController(
         val currentUri = webView.url?.let(Uri::parse) ?: return false
         val host = currentUri.host?.lowercase() ?: return false
         if (isAuthOrAccountHost(host)) return true
+        if (isGoogleNewsHost(host)) return true
         if (isGoogleDomain(host)) {
             val path = currentUri.path.orEmpty().lowercase()
             return path.startsWith("/preferences") || path.startsWith("/settings")
@@ -222,9 +334,10 @@ class DiscoverWebViewController(
 
     private fun shouldInjectGlassTheme(url: String?): Boolean {
         if (!glassThemeEnabled || url.isNullOrBlank()) return false
+        if (ThemePreferences.getFeedSource(context) == FeedSource.NEWS) return false
         val uri = Uri.parse(url)
         val host = uri.host?.lowercase() ?: return false
-        if (isAuthOrAccountHost(host)) return false
+        if (isAuthOrAccountHost(host) || isGoogleNewsHost(host)) return false
         val path = uri.path.orEmpty().lowercase()
         return isGoogleDomain(host) && (path.isEmpty() || path == "/" || path.startsWith("/webhp"))
     }
@@ -233,8 +346,17 @@ class DiscoverWebViewController(
         val host = uri.host?.lowercase() ?: return false
         val path = uri.path.orEmpty().lowercase()
 
-        // Always keep Google authentication, consent, and account flows inside the WebView
+        // Always keep Google authentication, regional consent, and account flows inside the WebView
         if (isAuthOrAccountHost(host)) return true
+
+        // In standard Google News mode, keep News browsing pages inside WebView,
+        // while opening article links (/articles/, /read/, /rss/articles/) in Custom Tabs.
+        if (isGoogleNewsHost(host)) {
+            if (path.startsWith("/read/") || path.startsWith("/articles/") || path.startsWith("/rss/articles/")) {
+                return false
+            }
+            return true
+        }
 
         // Keep the main Google homepage / Discover feed itself inside the WebView
         if (isGoogleDomain(host)) {
@@ -272,8 +394,14 @@ class DiscoverWebViewController(
             h == "myaccount.google.com" ||
             h == "accounts.youtube.com" ||
             h == "consent.google.com" ||
+            h.startsWith("consent.google.") ||
+            h == "consent.youtube.com" ||
             h == "gds.google.com" ||
             h == "oauth2.googleapis.com"
+    }
+
+    private fun isGoogleNewsHost(host: String): Boolean {
+        return host == "news.google.com" || host.endsWith(".news.google.com")
     }
 
     private fun isGoogleDomain(host: String): Boolean {
@@ -321,10 +449,14 @@ class DiscoverWebViewController(
 
     companion object {
         const val DISCOVER_FEED_URL = "https://www.google.com"
+        const val GOOGLE_NEWS_URL = "https://news.google.com"
+        const val GOOGLE_PREFERENCES_URL = "https://www.google.com/preferences"
         const val GOOGLE_SIGN_IN_URL = "https://accounts.google.com/ServiceLogin?continue=https://www.google.com"
         const val GLASS_SCRIPT_ASSET = "glass_theme.js"
+        const val NEWS_ENHANCE_SCRIPT_ASSET = "news_enhance.js"
         private const val FALLBACK_CHROME_MAJOR = "131"
         private val CHROME_MAJOR_REGEX = Regex("""Chrome/(\d+)""")
+        private val VISIBLE_CARDS_REGEX = Regex("""visible=(\d+)""")
 
         /**
          * Derives a standard reduced mobile Chrome User-Agent matching the device's

@@ -38,10 +38,23 @@
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
 
+    <string name="step_feed_source_title">5. Feed source</string>
+    <string name="feed_source_discover">Discover</string>
+    <string name="feed_source_news">Google News</string>
+    <string name="step_feed_source_discover_status">Mobile web Discover feed (10 stories per batch).</string>
+    <string name="step_feed_source_news_status">Category tabs &amp; multi-source stories — works worldwide.</string>
+    <string name="step_feed_source_intl_note">Outside the US, Google\'s mobile web page often shows Search instead of Discover cards (unlike the Google app). If you don\'t see stories, switch to Google News for your local language.</string>
+
+    <string name="no_cards_title">No Discover stories here?</string>
+    <string name="no_cards_body">Outside the US, Google\'s mobile web homepage often shows Search instead of Discover cards (or requires cookie consent &amp; Discover enabled). Try Google Settings or switch to standard Google News.</string>
+    <string name="action_switch_to_news">Switch to Google News</string>
+    <string name="action_google_settings">Google Settings</string>
+
     <string name="action_preview_feed">Preview Feed</string>
     <string name="action_done">Done</string>
     <string name="preview_title_sign_in">Google Sign-In</string>
     <string name="preview_title_feed">Feed Preview</string>
+    <string name="preview_title_news">Google News Preview</string>
     <string name="mode_clean_on">Clean: ON</string>
     <string name="mode_clean_off">Clean: OFF</string>
     <string name="status_ready_badge">Ready</string>

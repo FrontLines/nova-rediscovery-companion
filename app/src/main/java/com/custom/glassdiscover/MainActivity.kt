@@ -24,6 +24,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.custom.glassdiscover.diagnostics.OverlayDiagnostics
+import com.custom.glassdiscover.theme.FeedSource
 import com.custom.glassdiscover.theme.ThemeMode
 import com.custom.glassdiscover.theme.ThemePreferences
 import com.custom.glassdiscover.web.DiscoverWebViewController
@@ -56,6 +57,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnThemeSystem: TextView
     private lateinit var btnThemeLight: TextView
     private lateinit var btnThemeDark: TextView
+
+    private lateinit var textFeedSourceStatus: TextView
+    private lateinit var btnSourceDiscover: TextView
+    private lateinit var btnSourceNews: TextView
 
     private var webConfigured = false
 
@@ -117,6 +122,13 @@ class MainActivity : AppCompatActivity() {
         btnThemeLight.setOnClickListener { selectThemeMode(ThemeMode.LIGHT) }
         btnThemeDark.setOnClickListener { selectThemeMode(ThemeMode.DARK) }
 
+        textFeedSourceStatus = findViewById(R.id.text_feed_source_status)
+        btnSourceDiscover = findViewById(R.id.btn_source_discover)
+        btnSourceNews = findViewById(R.id.btn_source_news)
+
+        btnSourceDiscover.setOnClickListener { selectFeedSource(FeedSource.DISCOVER) }
+        btnSourceNews.setOnClickListener { selectFeedSource(FeedSource.NEWS) }
+
         val setupContent = findViewById<View>(R.id.setup_content)
         val webToolbar = findViewById<View>(R.id.web_toolbar)
         val swipeRefresh = findViewById<SwipeRefreshLayout>(R.id.main_swipe_refresh)
@@ -141,7 +153,7 @@ class MainActivity : AppCompatActivity() {
             val vPad = (10 * resources.displayMetrics.density).toInt()
             webToolbar.setPadding(bars.left + hPad, bars.top + vPad, bars.right + hPad, vPad)
             swipeRefresh.setPadding(bars.left, 0, bars.right, bars.bottom)
-            insets
+            WindowInsetsCompat.CONSUMED
         }
 
         webViewController = DiscoverWebViewController(
@@ -219,9 +231,12 @@ class MainActivity : AppCompatActivity() {
             btnToggleClean.visibility = View.GONE
             webViewController.loadSignIn()
         } else {
-            webToolbarTitle.text = getString(R.string.preview_title_feed)
-            btnToggleClean.visibility = View.VISIBLE
-            webViewController.glassThemeEnabled = true
+            val isNews = ThemePreferences.getFeedSource(this) == FeedSource.NEWS
+            webToolbarTitle.text = getString(
+                if (isNews) R.string.preview_title_news else R.string.preview_title_feed
+            )
+            btnToggleClean.visibility = if (isNews) View.GONE else View.VISIBLE
+            webViewController.glassThemeEnabled = !isNews
             btnToggleClean.text = getString(R.string.mode_clean_on)
             webViewController.loadFeed()
         }
@@ -327,6 +342,24 @@ class MainActivity : AppCompatActivity() {
         }
 
         updateThemeSelector()
+        updateFeedSourceSelector()
+    }
+
+    private fun selectFeedSource(source: FeedSource) {
+        if (ThemePreferences.getFeedSource(this) == source) return
+        ThemePreferences.setFeedSource(this, source)
+        updateFeedSourceSelector()
+    }
+
+    private fun updateFeedSourceSelector() {
+        val source = ThemePreferences.getFeedSource(this)
+        val isDarkNow = ThemePreferences.isDarkResolved(this)
+        textFeedSourceStatus.text = getString(
+            if (source == FeedSource.NEWS) R.string.step_feed_source_news_status
+            else R.string.step_feed_source_discover_status
+        )
+        applyPillSelectedState(btnSourceDiscover, source == FeedSource.DISCOVER, isDarkNow)
+        applyPillSelectedState(btnSourceNews, source == FeedSource.NEWS, isDarkNow)
     }
 
     private fun selectThemeMode(mode: ThemeMode) {
@@ -337,6 +370,7 @@ class MainActivity : AppCompatActivity() {
         ThemePreferences.applyAppCompatNightMode(this)
         updateThemeSelector()
         if (webConfigured) {
+            webViewController.applyWebViewTheme()
             webViewController.applySwipeRefreshColors()
         }
         if (wasDark != nowDark) {

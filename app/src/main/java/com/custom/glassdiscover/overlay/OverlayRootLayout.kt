@@ -25,6 +25,7 @@ class OverlayRootLayout @JvmOverloads constructor(
     var onSwipeCloseStart: (() -> Unit)? = null
     var onSwipeCloseProgress: ((deltaX: Float) -> Unit)? = null
     var onSwipeCloseEnd: ((deltaX: Float, velocityX: Float) -> Unit)? = null
+    var blockSwipeCloseForTouch: ((localY: Float) -> Boolean)? = null
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private var downX = 0f
@@ -59,7 +60,11 @@ class OverlayRootLayout @JvmOverloads constructor(
                 velocityTracker?.addMovement(ev)
                 val dx = ev.rawX - downX
                 val dy = ev.rawY - downY
-                // Intercept only deliberate leftward horizontal drags so vertical feed scrolling stays untouched
+                // Intercept only deliberate leftward horizontal drags so vertical feed scrolling
+                // and horizontal web carousels / category bars stay untouched
+                if (blockSwipeCloseForTouch?.invoke(downY) == true) {
+                    return super.onInterceptTouchEvent(ev)
+                }
                 if (dx < -touchSlop && abs(dx) > abs(dy) * 1.4f) {
                     isDraggingToClose = true
                     onSwipeCloseStart?.invoke()

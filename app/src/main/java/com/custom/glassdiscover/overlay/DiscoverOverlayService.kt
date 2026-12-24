@@ -23,7 +23,9 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
 import android.webkit.WebView
+import android.graphics.drawable.GradientDrawable
 import android.widget.ProgressBar
+import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
@@ -33,6 +35,7 @@ import com.android.launcher3.ILauncherOverlayCallback
 import com.custom.glassdiscover.BuildConfig
 import com.custom.glassdiscover.R
 import com.custom.glassdiscover.diagnostics.OverlayDiagnostics
+import com.custom.glassdiscover.theme.FeedSource
 import com.custom.glassdiscover.theme.ThemePreferences
 import com.custom.glassdiscover.web.DiscoverWebViewController
 import kotlin.math.roundToInt
@@ -51,9 +54,26 @@ open class DiscoverOverlayService : Service() {
     private var navScrim: View? = null
     private var loadingVeil: View? = null
     private var loadingSpinner: ProgressBar? = null
+    private var noCardsBanner: View? = null
+    private var noCardsTitle: TextView? = null
+    private var noCardsBody: TextView? = null
+    private var btnNoCardsDismiss: TextView? = null
+    private var btnSwitchToNews: TextView? = null
+    private var btnGoogleSettings: TextView? = null
     private var swipeRefreshLayout: SwipeRefreshLayout? = null
     private var webViewController: DiscoverWebViewController? = null
     private var lastAppliedDark: Boolean? = null
+    private var lastAppliedFeedSource: FeedSource? = null
+    private var noCardsDismissed = false
+    private var lastObservedCardCount = -1
+    private val showNoCardsBannerRunnable = Runnable {
+        if (!noCardsDismissed &&
+            ThemePreferences.getFeedSource(this) == FeedSource.DISCOVER &&
+            lastObservedCardCount <= 0
+        ) {
+            noCardsBanner?.visibility = View.VISIBLE
+        }
+    }
     private var overlayLayoutParams: WindowManager.LayoutParams? = null
     private var onScrollCallback: ((Float) -> Unit)? = null
     private var onStatusCallback: ((Int) -> Unit)? = null
@@ -447,13 +467,29 @@ open class DiscoverOverlayService : Service() {
         }
     }
 
+    private fun createThemedContext(isDark: Boolean): Context {
+        val config = Configuration(resources.configuration)
+        config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+            if (isDark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        val configContext = createConfigurationContext(config)
+        return android.view.ContextThemeWrapper(configContext, R.style.Theme_GlassDiscover)
+    }
+
     private fun inflateOverlayView(): OverlayRootLayout {
-        val inflater = LayoutInflater.from(this)
+        val isDark = ThemePreferences.isDarkResolved(this)
+        val themedContext = createThemedContext(isDark)
+        val inflater = LayoutInflater.from(themedContext)
         val root = inflater.inflate(R.layout.overlay_discover, null) as OverlayRootLayout
         val sScrim = root.findViewById<View>(R.id.overlay_status_scrim)
         val nScrim = root.findViewById<View>(R.id.overlay_nav_scrim)
         val veil = root.findViewById<View>(R.id.overlay_loading_veil)
         val spinner = root.findViewById<ProgressBar>(R.id.overlay_loading_spinner)
+        val banner = root.findViewById<View>(R.id.overlay_no_cards_banner)
+        val bannerTitle = root.findViewById<TextView>(R.id.no_cards_title)
+        val bannerBody = root.findViewById<TextView>(R.id.no_cards_body)
+        val bannerDismiss = root.findViewById<TextView>(R.id.btn_no_cards_dismiss)
+        val switchNewsBtn = root.findViewById<TextView>(R.id.btn_switch_to_news)
+        val googleSettingsBtn = root.findViewById<TextView>(R.id.btn_google_settings)
         val swipeRefresh = root.findViewById<SwipeRefreshLayout>(R.id.overlay_swipe_refresh)
         val webView = root.findViewById<WebView>(R.id.overlay_webview)
 
@@ -465,11 +501,16 @@ open class DiscoverOverlayService : Service() {
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             sScrim.layoutParams = sScrim.layoutParams.apply { height = bars.top }
             nScrim.layoutParams = nScrim.layoutParams.apply { height = bars.bottom }
-            insets
+            val lp = banner.layoutParams as? android.view.ViewGroup.MarginLayoutParams
+            if (lp != null) {
+                lp.bottomMargin = bars.bottom + (16 * resources.displayMetrics.density).roundToInt()
+                banner.layoutParams = lp
+            }
+            WindowInsetsCompat.CONSUMED
         }
 
         val controller = DiscoverWebViewController(
-            context = this,
+            context = themedContext,
             webView = webView,
             swipeRefreshLayout = swipeRefresh,
             glassThemeEnabled = true,
@@ -478,9 +519,35 @@ open class DiscoverOverlayService : Service() {
                     reopenOnResume = true
                 }
             },
+            onPageStateChanged = { url, isLoading ->
+                if (!isLoading) {
+                    mainHandler.post {
+                        mainHandler.removeCallbacks(showNoCardsBannerRunnable)
+                        val isDiscoverUrl = url?.contains("google.") == true &&
+                            !url.contains("news.google.") &&
+                            !url.contains("accounts.google.") &&
+                            !url.contains("consent.google.") &&
+                            !url.contains("/preferences")
+                        if (ThemePreferences.getFeedSource(this) == FeedSource.DISCOVER && isDiscoverUrl) {
+                            mainHandler.postDelayed(showNoCardsBannerRunnable, 2800L)
+                        } else {
+                            banner.visibility = View.GONE
+                        }
+                    }
+                }
+            },
             onFeedReadyChanged = { ready ->
                 mainHandler.post {
                     updateLoadingVeil(ready)
+                }
+            },
+            onDiscoverCardCountChanged = { count ->
+                mainHandler.post {
+                    lastObservedCardCount = count
+                    if (count > 0) {
+                        mainHandler.removeCallbacks(showNoCardsBannerRunnable)
+                        banner.visibility = View.GONE
+                    }
                 }
             }
         )
@@ -489,9 +556,34 @@ open class DiscoverOverlayService : Service() {
         navScrim = nScrim
         loadingVeil = veil
         loadingSpinner = spinner
+        noCardsBanner = banner
+        noCardsTitle = bannerTitle
+        noCardsBody = bannerBody
+        btnNoCardsDismiss = bannerDismiss
+        btnSwitchToNews = switchNewsBtn
+        btnGoogleSettings = googleSettingsBtn
         swipeRefreshLayout = swipeRefresh
         webViewController = controller
 
+        bannerDismiss.setOnClickListener {
+            noCardsDismissed = true
+            mainHandler.removeCallbacks(showNoCardsBannerRunnable)
+            banner.visibility = View.GONE
+        }
+        switchNewsBtn.setOnClickListener {
+            ThemePreferences.setFeedSource(this, FeedSource.NEWS)
+            lastAppliedFeedSource = FeedSource.NEWS
+            mainHandler.removeCallbacks(showNoCardsBannerRunnable)
+            banner.visibility = View.GONE
+            controller.loadFeed()
+        }
+        googleSettingsBtn.setOnClickListener {
+            mainHandler.removeCallbacks(showNoCardsBannerRunnable)
+            banner.visibility = View.GONE
+            controller.loadDiscoverPreferences()
+        }
+
+        lastAppliedFeedSource = ThemePreferences.getFeedSource(this)
         applyOverlayThemeColors(ThemePreferences.isDarkResolved(this))
         controller.configure()
         controller.loadFeed()
@@ -506,6 +598,7 @@ open class DiscoverOverlayService : Service() {
         }
 
         var dragStartProgress = 1f
+        root.blockSwipeCloseForTouch = { rawY -> controller.isYInHorizontalZone(rawY) }
         root.onSwipeCloseStart = {
             progressAnimator?.cancel()
             isDragging = true
@@ -553,15 +646,79 @@ open class DiscoverOverlayService : Service() {
         navScrim?.setBackgroundColor(scrimColor)
         loadingVeil?.setBackgroundColor(bg)
         loadingSpinner?.indeterminateTintList = ColorStateList.valueOf(tint)
+        styleNoCardsBanner(isDark)
+        webViewController?.applyWebViewTheme()
         webViewController?.applySwipeRefreshColors()
+    }
+
+    private fun styleNoCardsBanner(isDark: Boolean) {
+        val density = resources.displayMetrics.density
+        val cardBg = Color.parseColor(if (isDark) "#2D2E30" else "#FFFFFF")
+        val cardBorder = Color.parseColor(if (isDark) "#5F6368" else "#DADCE0")
+        val titleCol = Color.parseColor(if (isDark) "#E8EAED" else "#202124")
+        val bodyCol = Color.parseColor(if (isDark) "#BDC1C6" else "#5F6368")
+        val primaryBg = Color.parseColor(if (isDark) "#8AB4F8" else "#1A73E8")
+        val primaryText = Color.parseColor(if (isDark) "#202124" else "#FFFFFF")
+        val secondaryBg = Color.parseColor(if (isDark) "#3C4043" else "#F1F3F4")
+        val secondaryText = Color.parseColor(if (isDark) "#E8EAED" else "#202124")
+
+        noCardsBanner?.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 18f * density
+            setColor(cardBg)
+            setStroke((1f * density).roundToInt().coerceAtLeast(1), cardBorder)
+        }
+        noCardsTitle?.setTextColor(titleCol)
+        noCardsBody?.setTextColor(bodyCol)
+        btnNoCardsDismiss?.setTextColor(bodyCol)
+        btnSwitchToNews?.apply {
+            setTextColor(primaryText)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 999f * density
+                setColor(primaryBg)
+            }
+        }
+        btnGoogleSettings?.apply {
+            setTextColor(secondaryText)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 999f * density
+                setColor(secondaryBg)
+                setStroke((1f * density).roundToInt().coerceAtLeast(1), cardBorder)
+            }
+        }
     }
 
     private fun syncThemeIfChanged(forceReload: Boolean) {
         val desiredDark = ThemePreferences.isDarkResolved(this)
-        val changed = lastAppliedDark != null && lastAppliedDark != desiredDark
+        val desiredSource = ThemePreferences.getFeedSource(this)
+        val themeChanged = lastAppliedDark != null && lastAppliedDark != desiredDark
+        val sourceChanged = lastAppliedFeedSource != null && lastAppliedFeedSource != desiredSource
+        lastAppliedFeedSource = desiredSource
         applyOverlayThemeColors(desiredDark)
-        if (changed && forceReload) {
+        if (sourceChanged) {
+            noCardsDismissed = false
+            lastObservedCardCount = -1
+            mainHandler.removeCallbacks(showNoCardsBannerRunnable)
+            noCardsBanner?.visibility = View.GONE
             webViewController?.loadFeed()
+        } else if (themeChanged && forceReload) {
+            // Recreate the overlay WebView with a fresh UI_MODE_NIGHT_* context so
+            // prefers-color-scheme matches System / Light / Dark on Google News natively.
+            val wasAttached = isWindowAttached
+            val savedLp = overlayLayoutParams
+            if (wasAttached) {
+                detachOverlayWindow(destroyWebView = true)
+                val newView = inflateOverlayView().also { rootView = it }
+                val params = savedLp ?: buildWindowLayoutParams(null)
+                if (tryAddView(newView, params, null) == null) {
+                    overlayLayoutParams = params
+                    isWindowAttached = true
+                    applyScrollProgress(currentProgress, notifyLauncher = false)
+                    newView.visibility = if (currentProgress > 0.001f) View.VISIBLE else View.INVISIBLE
+                }
+            }
         } else {
             webViewController?.injectGlassTheme()
         }
