@@ -39,20 +39,25 @@
 
 <table align="center">
   <tr>
-    <td align="center" width="33%">
-      <img src="docs/screenshots/news-dark.png" width="210" alt="Google News mode in Dark theme" /><br />
-      <strong>Google News Mode</strong><br />
-      <sub>Full-screen feed with category tabs &amp; multi-source story coverage — great worldwide or for finer topic control (header &amp; bottom bar hidden, smart horizontal scrolling).</sub>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/news-dark.png" width="175" alt="Google News mode in Dark theme" /><br />
+      <strong>Google News</strong><br />
+      <sub>Category tabs &amp; multi-source coverage worldwide (bars hidden, smart sideways scroll).</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="docs/screenshots/setup-dark.png" width="210" alt="5-step setup screen in Dark mode" /><br />
-      <strong>Setup Checklist (System / Dark)</strong><br />
-      <sub>Live diagnostics, Battery tip, Theme selector, and Feed source toggle (Discover or worldwide Google News).</sub>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/npr-dark.png" width="175" alt="NPR mode in Dark theme" /><br />
+      <strong>NPR News</strong><br />
+      <sub>US &amp; world news with inline audio clips &amp; live radio player — sponsor slots hidden, no login required.</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="docs/screenshots/setup-light.png" width="210" alt="5-step setup screen in Light mode" /><br />
-      <strong>Setup Checklist (Light)</strong><br />
-      <sub>Switch between System default, Light, or Dark anytime — applies to both Discover and Google News.</sub>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/setup-dark.png" width="175" alt="Redesigned Setup and Preferences screen in Dark mode" /><br />
+      <strong>Setup (Dark)</strong><br />
+      <sub>Flat Settings-style UI with logo-matched accents, live status, and segmented selectors.</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/setup-light.png" width="175" alt="Redesigned Setup and Preferences screen in Light mode" /><br />
+      <strong>Setup (Light)</strong><br />
+      <sub>System default, Light, or Dark — synced across the app and overlay feeds.</sub>
     </td>
   </tr>
 </table>
@@ -72,7 +77,7 @@ You just install the APK, flip one permission, sign into Google once, and swipe 
 ## Limitations (and Outside the US)
 Because this uses Google's mobile web feed rather than the native Google app overlay:
 - **10 story cards per batch (Discover mode):** Google's mobile web homepage only serves 10 Discover cards at a time (the same limit you get opening `google.com` in mobile Chrome). Pull down to refresh at the top or tap **Load More Stories** at the bottom for a fresh batch.
-- **Outside the US / only seeing Search or trending terms?** Unlike the native Google app, Google's mobile web `google.com` homepage does not serve Discover cards in every country (for example, parts of Europe, Italy, Portugal, and Brazil). Switch **Step 5: Feed source** to **Google News** — it works worldwide in your local language, and is also a great choice even in the US if you prefer fine-tuned category tabs and multiple sources per story.
+- **Outside the US / only seeing Search or trending terms?** Unlike the native Google app, Google's mobile web `google.com` homepage does not serve Discover cards in every country (for example, parts of Europe, Italy, Portugal, and Brazil). Switch **Feed source** to **Google News** (works worldwide in your local language, with category tabs and multi-source coverage) or **NPR** (clean US & world news with inline audio clips — no login required).
 
 ## How It Compares
 
@@ -86,12 +91,15 @@ Because this uses Google's mobile web feed rather than the native Google app ove
 
 ## Features
 - **True native Nova swipe gesture:** Implements Nova Launcher's overlay AIDL interface (`com.google.android.libraries.launcherclient.ILauncherOverlay` and `com.android.launcher3.ILauncherOverlay`) so the feed slides smoothly in and out from your leftmost home screen.
-- **Two feed sources (Discover or Google News):** Default to personalized **Google Discover** (10 stories/batch), or switch anytime to full-screen **Google News** for fine-tuned category tabs (`For you`, `Headlines`, `Local`, `World`, `Business`, `Technology`, `Sports`, etc.), multi-source coverage per story (`See more`), and reliable worldwide availability—with both top and bottom bars hidden and smart horizontal category scrolling.
+- **Three feed sources (Discover, Google News, or NPR):**
+  - **Discover** *(default)*: Personalized mobile web Discover feed (10 stories/batch with 1-tap **Load More Stories**).
+  - **Google News**: Full-screen category tabs (`For you`, `Headlines`, `Local`, `World`, `Business`, `Technology`, `Sports`, etc.) and multi-source coverage per story — works worldwide with top and bottom bars hidden and smart horizontal tab scrolling.
+  - **NPR**: Clean US and world news with **Sponsor Message** slots and station popups hidden, while keeping inline audio clips (`▶`) and the sticky bottom live-radio/player bar — no login required (optional sign-in available in the menu).
 - **System, Light, or Dark theme:** Defaults to **System** (follows Android's light/dark theme automatically, including sunset schedules) and lets you switch to **Light** or **Dark** right in the setup app with zero extra permissions. Uses Google's built-in theme (`cs=2` dark / `cs=1` light) and hides only the top logo/search/tabs area and footer—keeping it lightweight and resilient to layout changes. When **Light** is forced over a Dark system theme, subtle translucent dark bar scrims keep the status and navigation icons readable.
-- **Zero-flash reloads:** A theme-matched loading veil (`#202124` in dark mode, `#FFFFFF` in light mode) hides refreshes until the top bar is removed, so the Google logo and search bar never flash on screen.
+- **Zero-flash reloads:** A theme-matched loading veil hides refreshes until the top bar is removed, so the Google logo and search bar never flash on screen.
 - **Fast article reading:** External news links open in **Chrome Custom Tabs** and pressing Back returns you to the exact same scroll spot in your feed.
 - **Clean standby handling:** Dismisses the overlay automatically when the screen turns off so it never lingers over your home screen icons.
-- **Instant 4-step setup app with live self-diagnostics:** Confirms overlay permission, Google Sign-In, actual Nova Launcher bind/attach/swipe status, a Battery optimization tip when restricted, a **System / Light / Dark** theme selector, and a 1-tap **Copy Diagnostics** button for troubleshooting.
+- **Clean, flat Settings-style app with live diagnostics & update checks:** Organized into **Setup** (overlay permission, Google account marked optional for Google News/NPR, live Nova bind/attach/swipe status, and an optional OEM-agnostic battery tip for older/lower-end devices) and **Preferences** (**Feed source** and **Theme** segmented selectors), plus **Preview feed**, **Copy diagnostics**, and **Check for updates** (checks GitHub Releases with zero extra permissions and opens the `.apk` download in your browser).
 
 ## Compatibility & Requirements
 - **Android version:** **Android 10 (API 29) and newer** — supports Android 10, 11, 12, 13, 14, 15, and 16+. (`minSdk 29`, `targetSdk 34`.)
@@ -108,17 +116,20 @@ Because this uses Google's mobile web feed rather than the native Google app ove
    *(Android only allows one app with package name `com.teslacoilsw.launcherclientproxy`.)*
 2. Download and install the latest APK from **Releases**.
 3. Open **Nova Rediscovery Companion** once:
-   - **Step 1:** Tap **Allow** to grant **Display over other apps**.
-   - **Step 2:** Tap **Sign In**, log into your Google account so Discover shows your interests, then tap **Done**.
-   - **Step 3:** Confirm **Nova Launcher** shows **Ready**.
-   - **Step 4:** Choose **System** (default), **Light**, or **Dark** theme.
-   - **Step 5:** Keep **Discover** (personalized, 10 stories/batch) or switch to **Google News** (category tabs, multiple sources per story, works worldwide).
+   - Under **Setup**:
+     - Tap **Allow** on **Display over other apps**.
+     - Tap **Sign In** on **Google account** to personalize Discover *(optional if you pick Google News or NPR)*.
+     - Confirm **Nova Launcher** shows **Ready**.
+     - *(Optional)* Most phones work fine without touching **Battery optimization**. If the feed stops responding or closes unexpectedly — especially on older or lower-end devices — tap **Settings** and set Battery to **Unrestricted**.
+   - Under **Preferences**:
+     - Pick your **Feed source**: **Discover**, **Google News**, or **NPR**.
+     - Pick your **Theme**: **System** (default), **Light**, or **Dark**.
 4. Open **Nova Settings → Feed page** (or Integrations):
    - Set **Feed provider** to **Google**.
    - Make sure **Infinite scroll** is turned **off** under **Nova Settings → Home screen**.
-   - Restart Nova Launcher if needed, confirm **Step 3** shows **Ready**, then swipe right from your leftmost home screen.
+   - Restart Nova Launcher if needed, confirm **Nova Launcher** shows **Ready**, then swipe right from your leftmost home screen.
 
-Once steps 1–3 say **Ready** (and you've picked a theme if you don't want **System** default), you can close the setup app—you can reopen it anytime to switch between **System**, **Light**, and **Dark**.
+Once Setup shows **Ready**, you can close the app—reopen it anytime to switch feed sources, change themes, preview your feed, or copy diagnostics.
 
 ## FAQ
 **Why is the package name `com.teslacoilsw.launcherclientproxy`?**  

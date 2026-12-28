@@ -17,7 +17,8 @@ enum class ThemeMode(val key: String) {
 
 enum class FeedSource(val key: String) {
     DISCOVER("discover"),
-    NEWS("news");
+    NEWS("news"),
+    NPR("npr");
 
     companion object {
         fun fromKey(key: String?): FeedSource =

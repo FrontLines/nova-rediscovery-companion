@@ -45,6 +45,9 @@ class DiscoverWebViewController(
     private val newsEnhanceScript: String by lazy {
         context.assets.open(NEWS_ENHANCE_SCRIPT_ASSET).bufferedReader().use { it.readText() }
     }
+    private val nprEnhanceScript: String by lazy {
+        context.assets.open(NPR_ENHANCE_SCRIPT_ASSET).bufferedReader().use { it.readText() }
+    }
     private val readyFallbackRunnable = Runnable { onFeedReadyChanged?.invoke(true) }
 
     @Volatile
@@ -131,11 +134,7 @@ class DiscoverWebViewController(
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 val url = view?.url
                 if (newProgress >= 80) {
-                    if (shouldInjectGlassTheme(url)) {
-                        injectGlassTheme()
-                    } else if (shouldInjectNewsEnhance(url)) {
-                        injectNewsEnhance()
-                    }
+                    injectActiveEnhancement(url)
                 }
             }
 
@@ -214,9 +213,7 @@ class DiscoverWebViewController(
                     view.removeCallbacks(readyFallbackRunnable)
                     view.postDelayed(readyFallbackRunnable, 2200L)
                 } else {
-                    if (shouldInjectNewsEnhance(url)) {
-                        injectNewsEnhance()
-                    }
+                    injectActiveEnhancement(url)
                     view.removeCallbacks(readyFallbackRunnable)
                     onFeedReadyChanged?.invoke(true)
                 }
@@ -225,11 +222,7 @@ class DiscoverWebViewController(
 
             override fun onPageCommitVisible(view: WebView, url: String?) {
                 super.onPageCommitVisible(view, url)
-                if (shouldInjectGlassTheme(url)) {
-                    injectGlassTheme()
-                } else if (shouldInjectNewsEnhance(url)) {
-                    injectNewsEnhance()
-                }
+                injectActiveEnhancement(url)
                 onPageStateChanged?.invoke(url, true)
             }
         }
@@ -259,18 +252,23 @@ class DiscoverWebViewController(
     }
 
     fun loadFeed() {
-        webView.addJavascriptInterface(GlassJsBridge(), "GlassBridge")
-
         applyWebViewTheme()
         applySwipeRefreshColors()
-        val source = ThemePreferences.getFeedSource(context)
-        if (source == FeedSource.NEWS) {
-            webView.removeCallbacks(readyFallbackRunnable)
-            onFeedReadyChanged?.invoke(true)
-            webView.loadUrl(GOOGLE_NEWS_URL)
-        } else {
-            onFeedReadyChanged?.invoke(false)
-            webView.loadUrl(DISCOVER_FEED_URL)
+        when (ThemePreferences.getFeedSource(context)) {
+            FeedSource.NEWS -> {
+                webView.removeCallbacks(readyFallbackRunnable)
+                onFeedReadyChanged?.invoke(true)
+                webView.loadUrl(GOOGLE_NEWS_URL)
+            }
+            FeedSource.NPR -> {
+                webView.removeCallbacks(readyFallbackRunnable)
+                onFeedReadyChanged?.invoke(true)
+                webView.loadUrl(NPR_FEED_URL)
+            }
+            FeedSource.DISCOVER -> {
+                onFeedReadyChanged?.invoke(false)
+                webView.loadUrl(DISCOVER_FEED_URL)
+            }
         }
     }
 
@@ -287,8 +285,16 @@ class DiscoverWebViewController(
         webView.loadUrl(GOOGLE_SIGN_IN_URL)
     }
 
+    private fun injectActiveEnhancement(url: String?) {
+        when {
+            shouldInjectGlassTheme(url) -> injectGlassTheme()
+            shouldInjectNewsEnhance(url) -> injectNewsEnhance()
+            shouldInjectNprEnhance(url) -> injectNprEnhance()
+        }
+    }
+
     fun injectGlassTheme() {
-        if (!glassThemeEnabled || ThemePreferences.getFeedSource(context) == FeedSource.NEWS) return
+        if (!glassThemeEnabled || ThemePreferences.getFeedSource(context) != FeedSource.DISCOVER) return
         val desired = if (ThemePreferences.isDarkResolved(context)) "dark" else "light"
         webView.evaluateJavascript("window.__glassDesiredTheme = '$desired';\n$glassScript", null)
     }
@@ -298,10 +304,21 @@ class DiscoverWebViewController(
         webView.evaluateJavascript(newsEnhanceScript, null)
     }
 
+    fun injectNprEnhance() {
+        if (ThemePreferences.getFeedSource(context) != FeedSource.NPR) return
+        webView.evaluateJavascript(nprEnhanceScript, null)
+    }
+
     private fun shouldInjectNewsEnhance(url: String?): Boolean {
         if (url.isNullOrBlank() || ThemePreferences.getFeedSource(context) != FeedSource.NEWS) return false
         val host = Uri.parse(url).host?.lowercase() ?: return false
         return isGoogleNewsHost(host)
+    }
+
+    private fun shouldInjectNprEnhance(url: String?): Boolean {
+        if (url.isNullOrBlank() || ThemePreferences.getFeedSource(context) != FeedSource.NPR) return false
+        val host = Uri.parse(url).host?.lowercase() ?: return false
+        return isNprHost(host)
     }
 
     fun canGoBackInsideFeed(): Boolean {
@@ -309,7 +326,7 @@ class DiscoverWebViewController(
         val currentUri = webView.url?.let(Uri::parse) ?: return false
         val host = currentUri.host?.lowercase() ?: return false
         if (isAuthOrAccountHost(host)) return true
-        if (isGoogleNewsHost(host)) return true
+        if (isGoogleNewsHost(host) || isNprHost(host)) return true
         if (isGoogleDomain(host)) {
             val path = currentUri.path.orEmpty().lowercase()
             return path.startsWith("/preferences") || path.startsWith("/settings")
@@ -334,7 +351,7 @@ class DiscoverWebViewController(
 
     private fun shouldInjectGlassTheme(url: String?): Boolean {
         if (!glassThemeEnabled || url.isNullOrBlank()) return false
-        if (ThemePreferences.getFeedSource(context) == FeedSource.NEWS) return false
+        if (ThemePreferences.getFeedSource(context) != FeedSource.DISCOVER) return false
         val uri = Uri.parse(url)
         val host = uri.host?.lowercase() ?: return false
         if (isAuthOrAccountHost(host) || isGoogleNewsHost(host)) return false
@@ -353,6 +370,15 @@ class DiscoverWebViewController(
         // while opening article links (/articles/, /read/, /rss/articles/) in Custom Tabs.
         if (isGoogleNewsHost(host)) {
             if (path.startsWith("/read/") || path.startsWith("/articles/") || path.startsWith("/rss/articles/")) {
+                return false
+            }
+            return true
+        }
+
+        // NPR: keep homepage, section lists, podcasts/shows, and optional account login inside WebView.
+        // Dated article URLs (/2026/12/28/...) open in Chrome Custom Tabs so Back restores the feed.
+        if (isNprHost(host)) {
+            if (NPR_ARTICLE_PATH_REGEX.containsMatchIn(path)) {
                 return false
             }
             return true
@@ -404,6 +430,10 @@ class DiscoverWebViewController(
         return host == "news.google.com" || host.endsWith(".news.google.com")
     }
 
+    private fun isNprHost(host: String): Boolean {
+        return host == "www.npr.org" || host == "npr.org" || host.endsWith(".npr.org")
+    }
+
     private fun isGoogleDomain(host: String): Boolean {
         return host == "www.google.com" ||
             host == "google.com" ||
@@ -450,13 +480,16 @@ class DiscoverWebViewController(
     companion object {
         const val DISCOVER_FEED_URL = "https://www.google.com"
         const val GOOGLE_NEWS_URL = "https://news.google.com"
+        const val NPR_FEED_URL = "https://www.npr.org/"
         const val GOOGLE_PREFERENCES_URL = "https://www.google.com/preferences"
         const val GOOGLE_SIGN_IN_URL = "https://accounts.google.com/ServiceLogin?continue=https://www.google.com"
         const val GLASS_SCRIPT_ASSET = "glass_theme.js"
         const val NEWS_ENHANCE_SCRIPT_ASSET = "news_enhance.js"
+        const val NPR_ENHANCE_SCRIPT_ASSET = "npr_enhance.js"
         private const val FALLBACK_CHROME_MAJOR = "131"
         private val CHROME_MAJOR_REGEX = Regex("""Chrome/(\d+)""")
         private val VISIBLE_CARDS_REGEX = Regex("""visible=(\d+)""")
+        private val NPR_ARTICLE_PATH_REGEX = Regex("""^/\d{4}/\d{2}/\d{2}/""")
 
         /**
          * Derives a standard reduced mobile Chrome User-Agent matching the device's

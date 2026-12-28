@@ -18,6 +18,7 @@ import android.webkit.WebView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -27,6 +28,7 @@ import com.custom.glassdiscover.diagnostics.OverlayDiagnostics
 import com.custom.glassdiscover.theme.FeedSource
 import com.custom.glassdiscover.theme.ThemeMode
 import com.custom.glassdiscover.theme.ThemePreferences
+import com.custom.glassdiscover.update.UpdateChecker
 import com.custom.glassdiscover.web.DiscoverWebViewController
 
 class MainActivity : AppCompatActivity() {
@@ -61,6 +63,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var textFeedSourceStatus: TextView
     private lateinit var btnSourceDiscover: TextView
     private lateinit var btnSourceNews: TextView
+    private lateinit var btnSourceNpr: TextView
 
     private var webConfigured = false
 
@@ -113,6 +116,41 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.diagnostics_copied, Toast.LENGTH_SHORT).show()
         }
 
+        val btnCheckUpdates = findViewById<TextView>(R.id.btn_check_updates)
+        btnCheckUpdates.setOnClickListener {
+            btnCheckUpdates.isEnabled = false
+            btnCheckUpdates.text = getString(R.string.action_checking_updates)
+            UpdateChecker.checkLatest(this) { result ->
+                if (isFinishing || isDestroyed) return@checkLatest
+                btnCheckUpdates.isEnabled = true
+                btnCheckUpdates.text = getString(R.string.action_check_updates)
+                when (result) {
+                    is UpdateChecker.Result.UpdateAvailable -> {
+                        val current = UpdateChecker.getCurrentVersionName(this)
+                        AlertDialog.Builder(this)
+                            .setTitle(R.string.update_dialog_title)
+                            .setMessage(getString(R.string.update_dialog_message, result.latestVersion, current))
+                            .setPositiveButton(R.string.action_download_update) { _, _ ->
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(result.downloadUrl))
+                                runCatching { startActivity(intent) }
+                            }
+                            .setNegativeButton(R.string.action_later, null)
+                            .show()
+                    }
+                    is UpdateChecker.Result.UpToDate -> {
+                        Toast.makeText(
+                            this,
+                            getString(R.string.update_up_to_date, result.currentVersion),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    is UpdateChecker.Result.Error -> {
+                        Toast.makeText(this, R.string.update_error, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+
         textThemeStatus = findViewById(R.id.text_theme_status)
         btnThemeSystem = findViewById(R.id.btn_theme_system)
         btnThemeLight = findViewById(R.id.btn_theme_light)
@@ -125,23 +163,25 @@ class MainActivity : AppCompatActivity() {
         textFeedSourceStatus = findViewById(R.id.text_feed_source_status)
         btnSourceDiscover = findViewById(R.id.btn_source_discover)
         btnSourceNews = findViewById(R.id.btn_source_news)
+        btnSourceNpr = findViewById(R.id.btn_source_npr)
 
         btnSourceDiscover.setOnClickListener { selectFeedSource(FeedSource.DISCOVER) }
         btnSourceNews.setOnClickListener { selectFeedSource(FeedSource.NEWS) }
+        btnSourceNpr.setOnClickListener { selectFeedSource(FeedSource.NPR) }
 
         val setupContent = findViewById<View>(R.id.setup_content)
         val webToolbar = findViewById<View>(R.id.web_toolbar)
         val swipeRefresh = findViewById<SwipeRefreshLayout>(R.id.main_swipe_refresh)
         val webView = findViewById<WebView>(R.id.main_webview)
 
+        val barsTop = (20 * resources.displayMetrics.density).toInt()
         ViewCompat.setOnApplyWindowInsetsListener(setupContent) { v, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             val hPad = (20 * resources.displayMetrics.density).toInt()
-            val topPad = (32 * resources.displayMetrics.density).toInt()
-            val botPad = (28 * resources.displayMetrics.density).toInt()
-            v.setPadding(bars.left + hPad, bars.top + topPad, bars.right + hPad, bars.bottom + botPad)
+            val botPad = (18 * resources.displayMetrics.density).toInt()
+            v.setPadding(bars.left + hPad, bars.top + barsTop, bars.right + hPad, bars.bottom + botPad)
             insets
         }
 
@@ -231,12 +271,17 @@ class MainActivity : AppCompatActivity() {
             btnToggleClean.visibility = View.GONE
             webViewController.loadSignIn()
         } else {
-            val isNews = ThemePreferences.getFeedSource(this) == FeedSource.NEWS
+            val source = ThemePreferences.getFeedSource(this)
+            val isDiscover = source == FeedSource.DISCOVER
             webToolbarTitle.text = getString(
-                if (isNews) R.string.preview_title_news else R.string.preview_title_feed
+                when (source) {
+                    FeedSource.DISCOVER -> R.string.preview_title_feed
+                    FeedSource.NEWS -> R.string.preview_title_news
+                    FeedSource.NPR -> R.string.preview_title_npr
+                }
             )
-            btnToggleClean.visibility = if (isNews) View.GONE else View.VISIBLE
-            webViewController.glassThemeEnabled = !isNews
+            btnToggleClean.visibility = if (isDiscover) View.VISIBLE else View.GONE
+            webViewController.glassThemeEnabled = isDiscover
             btnToggleClean.text = getString(R.string.mode_clean_on)
             webViewController.loadFeed()
         }
@@ -291,32 +336,25 @@ class MainActivity : AppCompatActivity() {
         btnAllowOverlay.visibility = if (canDrawOverlays) View.GONE else View.VISIBLE
         badgeOverlayOk.visibility = if (canDrawOverlays) View.VISIBLE else View.GONE
 
-        dotGoogle.setBackgroundResource(
-            if (signedIn) R.drawable.status_dot_ok else R.drawable.status_dot_warn
-        )
-        textGoogleStatus.text = getString(
-            if (signedIn) R.string.step_google_ok else R.string.step_google_needed
-        )
-        btnSignIn.visibility = if (signedIn) View.GONE else View.VISIBLE
-        badgeGoogleOk.visibility = if (signedIn) View.VISIBLE else View.GONE
+        updateGoogleRow(signedIn, ThemePreferences.getFeedSource(this))
 
         cardBatteryTip.visibility = if (batteryOk) View.GONE else View.VISIBLE
 
         when {
             !serviceReady -> {
-                dotNova.setBackgroundResource(R.drawable.status_dot_warn)
+                dotNova.setBackgroundResource(R.drawable.status_dot_error)
                 textNovaStatus.text = getString(R.string.step_nova_missing)
                 badgeNovaOk.visibility = View.GONE
                 btnOpenNova.visibility = View.GONE
             }
             !canDrawOverlays -> {
-                dotNova.setBackgroundResource(R.drawable.status_dot_warn)
+                dotNova.setBackgroundResource(R.drawable.status_dot_neutral)
                 textNovaStatus.text = getString(R.string.step_nova_need_overlay)
                 badgeNovaOk.visibility = View.GONE
                 btnOpenNova.visibility = View.GONE
             }
             snap.lastError.isNotBlank() && !snap.lastAttachOk -> {
-                dotNova.setBackgroundResource(R.drawable.status_dot_warn)
+                dotNova.setBackgroundResource(R.drawable.status_dot_error)
                 textNovaStatus.text = getString(R.string.step_nova_attach_error, snap.lastError)
                 badgeNovaOk.visibility = View.GONE
                 btnOpenNova.visibility = if (hasNovaLaunch) View.VISIBLE else View.GONE
@@ -345,21 +383,50 @@ class MainActivity : AppCompatActivity() {
         updateFeedSourceSelector()
     }
 
+    private fun updateGoogleRow(signedIn: Boolean, source: FeedSource) {
+        if (signedIn) {
+            dotGoogle.setBackgroundResource(R.drawable.status_dot_ok)
+            textGoogleStatus.text = getString(R.string.step_google_ok)
+            btnSignIn.visibility = View.GONE
+            badgeGoogleOk.visibility = View.VISIBLE
+            return
+        }
+        val requiredForDiscover = source == FeedSource.DISCOVER
+        dotGoogle.setBackgroundResource(
+            if (requiredForDiscover) R.drawable.status_dot_warn else R.drawable.status_dot_neutral
+        )
+        textGoogleStatus.text = getString(
+            if (requiredForDiscover) R.string.step_google_needed else R.string.step_google_optional
+        )
+        btnSignIn.setBackgroundResource(
+            if (requiredForDiscover) R.drawable.btn_primary_bg else R.drawable.btn_tonal_bg
+        )
+        btnSignIn.setTextColor(
+            getColor(if (requiredForDiscover) R.color.brand_accent_text else R.color.glass_text_primary)
+        )
+        btnSignIn.visibility = View.VISIBLE
+        badgeGoogleOk.visibility = View.GONE
+    }
+
     private fun selectFeedSource(source: FeedSource) {
         if (ThemePreferences.getFeedSource(this) == source) return
         ThemePreferences.setFeedSource(this, source)
         updateFeedSourceSelector()
+        updateGoogleRow(webViewController.hasGoogleSessionCookie(), source)
     }
 
     private fun updateFeedSourceSelector() {
         val source = ThemePreferences.getFeedSource(this)
-        val isDarkNow = ThemePreferences.isDarkResolved(this)
         textFeedSourceStatus.text = getString(
-            if (source == FeedSource.NEWS) R.string.step_feed_source_news_status
-            else R.string.step_feed_source_discover_status
+            when (source) {
+                FeedSource.DISCOVER -> R.string.step_feed_source_discover_status
+                FeedSource.NEWS -> R.string.step_feed_source_news_status
+                FeedSource.NPR -> R.string.step_feed_source_npr_status
+            }
         )
-        applyPillSelectedState(btnSourceDiscover, source == FeedSource.DISCOVER, isDarkNow)
-        applyPillSelectedState(btnSourceNews, source == FeedSource.NEWS, isDarkNow)
+        applySegmentSelectedState(btnSourceDiscover, source == FeedSource.DISCOVER)
+        applySegmentSelectedState(btnSourceNews, source == FeedSource.NEWS)
+        applySegmentSelectedState(btnSourceNpr, source == FeedSource.NPR)
     }
 
     private fun selectThemeMode(mode: ThemeMode) {
@@ -368,13 +435,14 @@ class MainActivity : AppCompatActivity() {
         ThemePreferences.setThemeMode(this, mode)
         val nowDark = ThemePreferences.isDarkResolved(this)
         ThemePreferences.applyAppCompatNightMode(this)
+        if (wasDark != nowDark) {
+            recreate()
+            return
+        }
         updateThemeSelector()
         if (webConfigured) {
             webViewController.applyWebViewTheme()
             webViewController.applySwipeRefreshColors()
-        }
-        if (wasDark != nowDark) {
-            recreate()
         }
     }
 
@@ -388,38 +456,38 @@ class MainActivity : AppCompatActivity() {
             ThemeMode.LIGHT -> getString(R.string.step_theme_light)
             ThemeMode.DARK -> getString(R.string.step_theme_dark)
         }
-        applyPillSelectedState(btnThemeSystem, mode == ThemeMode.SYSTEM, isDarkNow)
-        applyPillSelectedState(btnThemeLight, mode == ThemeMode.LIGHT, isDarkNow)
-        applyPillSelectedState(btnThemeDark, mode == ThemeMode.DARK, isDarkNow)
+        applySegmentSelectedState(btnThemeSystem, mode == ThemeMode.SYSTEM)
+        applySegmentSelectedState(btnThemeLight, mode == ThemeMode.LIGHT)
+        applySegmentSelectedState(btnThemeDark, mode == ThemeMode.DARK)
     }
 
-    private fun applyPillSelectedState(view: TextView, selected: Boolean, isDark: Boolean) {
-        val bgColor = when {
-            selected && isDark -> Color.parseColor("#8AB4F8")
-            selected && !isDark -> Color.parseColor("#1A73E8")
-            !selected && isDark -> Color.parseColor("#35363A")
-            else -> Color.parseColor("#EEF0F3")
+    private fun applySegmentSelectedState(view: TextView, selected: Boolean) {
+        val isDark = ThemePreferences.isDarkResolved(this)
+        val rippleColor = Color.parseColor(if (isDark) "#285AA9FF" else "#18167DE7")
+        val density = resources.displayMetrics.density
+        if (selected) {
+            val shape = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 9f * density
+                setColor(Color.parseColor(if (isDark) "#2A313D" else "#FFFFFF"))
+                setStroke(
+                    (1f * density).toInt().coerceAtLeast(1),
+                    Color.parseColor(if (isDark) "#3A4352" else "#D0D5DD")
+                )
+            }
+            view.background = RippleDrawable(ColorStateList.valueOf(rippleColor), shape, null)
+            view.setTextColor(Color.parseColor(if (isDark) "#F2F4F7" else "#101828"))
+            view.elevation = 1.5f * density
+        } else {
+            val shape = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 9f * density
+                setColor(Color.TRANSPARENT)
+            }
+            view.background = RippleDrawable(ColorStateList.valueOf(rippleColor), shape, null)
+            view.setTextColor(Color.parseColor(if (isDark) "#9AA5B4" else "#526071"))
+            view.elevation = 0f
         }
-        val strokeColor = when {
-            selected -> bgColor
-            isDark -> Color.parseColor("#4DFFFFFF")
-            else -> Color.parseColor("#DADCE0")
-        }
-        val textColor = when {
-            selected && isDark -> Color.parseColor("#202124")
-            selected && !isDark -> Color.WHITE
-            !selected && isDark -> Color.parseColor("#F5F5F7")
-            else -> Color.parseColor("#202124")
-        }
-        val rippleColor = Color.parseColor(if (isDark) "#33FFFFFF" else "#1F000000")
-        val shape = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 999f * resources.displayMetrics.density
-            setColor(bgColor)
-            setStroke((1f * resources.displayMetrics.density).toInt().coerceAtLeast(1), strokeColor)
-        }
-        view.background = RippleDrawable(ColorStateList.valueOf(rippleColor), shape, null)
-        view.setTextColor(textColor)
     }
 
     private fun isServiceDiscoverable(action: String): Boolean {

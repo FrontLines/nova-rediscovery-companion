@@ -1,18 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="app_background">#202124</color>
-    <color name="toolbar_background">#242529</color>
-    <color name="card_surface">#292A2E</color>
-    <color name="card_stroke">#2EFFFFFF</color>
-    <color name="pill_surface">#30FFFFFF</color>
-    <color name="pill_stroke">#40FFFFFF</color>
-    <color name="pill_ripple">#33FFFFFF</color>
-    <color name="pill_selected_surface">#8AB4F8</color>
-    <color name="pill_selected_stroke">#8AB4F8</color>
-    <color name="pill_selected_text">#202124</color>
-    <color name="glass_text_primary">#F5F5F7</color>
-    <color name="glass_text_secondary">#B3F5F5F7</color>
-    <color name="status_ready">#34C759</color>
-    <color name="status_warn">#FFD60A</color>
+    <!-- Neutral deep slate surfaces + logo-matched accents lifted for dark contrast -->
+    <color name="app_background">#111317</color>
+    <color name="toolbar_background">#16191F</color>
+    <color name="card_surface">#1A1E25</color>
+    <color name="card_stroke">#262C36</color>
+    <color name="divider_subtle">#222730</color>
+
+    <color name="brand_accent">#5AA9FF</color>
+    <color name="brand_accent_text">#0B1626</color>
+    <color name="brand_accent_soft">#16263A</color>
+
+    <color name="segmented_track">#1A1E25</color>
+    <color name="segmented_selected">#2A313D</color>
+    <color name="segmented_selected_stroke">#3A4352</color>
+
+    <color name="pill_surface">#1F242D</color>
+    <color name="pill_stroke">#2E3542</color>
+    <color name="pill_ripple">#285AA9FF</color>
+    <color name="pill_selected_surface">#5AA9FF</color>
+    <color name="pill_selected_stroke">#5AA9FF</color>
+    <color name="pill_selected_text">#0B1626</color>
+
+    <color name="glass_text_primary">#F2F4F7</color>
+    <color name="glass_text_secondary">#9AA5B4</color>
+    <color name="text_muted">#6E7A8A</color>
+
+    <!-- Ready = logo teal lifted for dark legibility; warn = muted amber; error = logo red -->
+    <color name="status_ready">#2DD4BF</color>
+    <color name="status_warn">#F59E0B</color>
+    <color name="status_error">#FB5A57</color>
+    <color name="status_neutral">#5C6675</color>
+
     <color name="ic_launcher_background">#FFFFFF</color>
 </resources>
