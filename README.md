@@ -136,7 +136,8 @@ Once Setup shows **Ready**, you can close the app—reopen it anytime to switch 
 Nova Launcher specifically looks for that hardcoded package name and service (`.GoogleOverlayProxyService`) to recognize a Google Discover companion. Using any other package name prevents Nova from detecting it.
 
 **Why do release APKs have `android:debuggable="true"` (`FLAG_DEBUGGABLE`)?**  
-Nova Launcher checks `FLAG_DEBUGGABLE` on `com.teslacoilsw.launcherclientproxy` before binding to `.GoogleOverlayProxyService` (matching the original official Nova Google Companion). Without that flag, Nova sees the app in settings but silently refuses to connect.
+Nova Launcher checks `FLAG_DEBUGGABLE` on `com.teslacoilsw.launcherclientproxy` before binding to `.GoogleOverlayProxyService` (matching the original official Nova Google Companion). Without that flag, Nova sees the app in settings but silently refuses to connect.  
+*Security note:* That flag only allows local debugging tools (USB debugging, wireless debugging, or Shizuku) to inspect app data if you explicitly enable and approve them — ordinary apps still cannot read it. With debugging left off (the Android default), it isn't exposed.
 
 **Why did Google break the original companion / why might I need to update someday?**  
 This app depends on Google's mobile web `google.com` Discover layout. If Google changes that page's HTML in a major way, the tiny cleanup script in `app/src/main/assets/glass_theme.js` may need a quick update.
